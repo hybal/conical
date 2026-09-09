@@ -15,17 +15,6 @@ const parse = @import("parse");
 
 
 pub fn main(init: std.process.Init) !u8 {
-    const buffer_old = 
-        \\mod type ide: ide | main: main;
-        \\let A = type rel i32 | 1;
-        \\fn ide(a: i32, b: i32) => {
-        \\  1 + 2
-        \\}
-        \\fn main() => {
-        \\  let mut a = 2;
-        \\ }
-    ;
-    _ = buffer_old;
     var alloc = std.heap.DebugAllocator(.{ 
     }).init;
     const gpa = alloc.allocator();
@@ -41,14 +30,15 @@ pub fn main(init: std.process.Init) !u8 {
     const pathf = try common.path.Path.create(path.?, gpa);
     const file = try ctx.file_store.put(.{ .file = pathf });
     const buffer = try std.Io.Dir.cwd().readFileAlloc(init.io, path.?, gpa, .unlimited);
-    //_ = hir;
+//    _ = hir;
     const buff: []u8 = try gpa.alloc(u8, 10*1024);
     var parser = try parse.init(&ctx, buffer, file, gpa);
-    _ = parser.parse() catch |e| {
+    const ast = parser.parse() catch |e| {
         return e;
     };
- //   var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
- //   _ = try hir_ctx.lower();
+    _ = ast;
+//    var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
+//    _ = try hir_ctx.lower();
     const stderr = std.debug.lockStderr(buff);
     try ctx.session.emit(&ctx, init.io, &stderr.file_writer.interface);
     std.debug.unlockStderr();

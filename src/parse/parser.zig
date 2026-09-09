@@ -129,7 +129,6 @@ fn next(self: *@This()) !lex.Token {
 }
 
 /// Resets the lexer to right before `tok` and saves `tok`. 
-/// FIXME: Since the lexer is being reset, there isn't really a need to save the token in addition.
 fn restore(self: *@This(), tok: lex.Token) void {
 
     self.saved_token = tok;
@@ -224,22 +223,28 @@ fn item(self: *@This()) !AstNodeId {
     const kind: struct {Ast.ItemKind, AstNodeId }= switch (peek_tok.?.tag) {
         .keyword_fn => .{ .function, try self.function_declaration()},
         .keyword_let => .{ .binding, try self.let_binding()},
-        else => |tok| {
+        else => {
             const err = errors.UnexpectedTokenError {
                 .found = peek_tok.?,
                 .notes = &.{ "top-level can only contain functions, imports, and variables" },
             };
             const errid = try self.context.session.push(try err.get_error_type(self.allocator));
             _ = self.next() catch {};
-            while (!self.is_next_one_of(.{ .keyword_fn, .keyword_let, .keyword_import, .keyword_mod, .eq, .keyword_while, .keyword_for, .keyword_match})) {
+            span.merge(.init(self.lexer.index, self.file));
+            while (!self.is_next_one_of(.{ 
+                .keyword_fn, 
+                .keyword_let, 
+                .eq, 
+                .keyword_while, 
+                .keyword_for, 
+                .keyword_match,
+                .semicolon})) {
                 _ = self.next() catch break;
             }
-            span.merge(.init(self.lexer.index, self.file));
             const poison_node = Ast.Poison {
                 .error_id = errid,
             };
             const poisonid = try self.builder.add_node(.poison, span, poison_node);
-            std.debug.print("ERROR: Unexpected token: {any}\n", .{tok});
             return poisonid;
 
 
@@ -525,8 +530,8 @@ fn function_declaration(self: *@This()) !AstNodeId {
         }
     } else {
         if (!try self.expect(.semicolon)) {
-            const err = errors.ExpectedTokenError {
-                .expected = .fat_arrow,
+            const err = errors.ExpectedTokensError {
+                .expected = &[_]lex.Tag{.fat_arrow, .semicolon},
                 .span = .init(self.previous_token.span.end, self.file),
             };
             const errid = try self.context.session.push(try err.get_error_type(self.allocator));
@@ -972,7 +977,7 @@ fn type_expression_grouping(self: *@This()) anyerror!AstNodeId {
         return out;
     }
     // TYPE_EXPRESSION_SUGAR
-    if (self.is_next_one_of(.{ .keyword_struct, .keyword_enum, .keyword_impl, .keyword_interface })) {
+    if (self.is_next_one_of(.{ .keyword_struct, .keyword_enum, .keyword_impl})) {
         const expr = try self.type_expression_sugar();
         return expr;
     }
@@ -1069,7 +1074,6 @@ fn type_expression_sugar(self: *@This()) !AstNodeId {
         .keyword_struct => try self.type_struct_sugar(),
         .keyword_enum => try self.type_enum_sugar(),
         .keyword_impl => try self.type_impl_sugar(),
-        .keyword_interface => try self.type_interface_sugar(),
         else => unreachable,
     };
     return out;
@@ -1214,45 +1218,6 @@ fn type_impl_sugar(self: *@This()) !AstNodeId {
     return nodeid;
 }
 
-fn type_interface_sugar(self: *@This()) !AstNodeId {
-    var span: common.Span = .init(self.lexer.index, self.file);
-    if (!try self.expect(.keyword_interface)) {
-        return error.Fatal;
-    }
-    if (!try self.expect(.open_bracket)) {
-        const err = errors.ExpectedTokenError {
-            .expected = .open_bracket,
-            .span = .init(self.previous_token.span.end, self.file),
-        };
-        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-        _ = errid;
-    }
-    var decls: std.ArrayList(AstNodeId) = .empty;
-    while (!self.is_next(.close_bracket)) {
-        const decl = try self.function_declaration();
-        const node = self.builder.get_or_null(Ast.FnDecl, .fn_decl, decl).?;
-        if (node.body != null) {
-            span.merge(.init(self.lexer.index, self.file));
-            const err = errors.ExpectedTokenError {
-                .expected = .semicolon,
-                .span = .init(self.builder.get_span(node.body.?).start, self.file),
-            };
-            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-            return errid;
-        }
-        try decls.append(self.allocator, decl);
-    }
-    _ = try self.expect(.close_bracket);
-
-    const node = Ast.TypeInterface {
-        .decls = try decls.toOwnedSlice(self.allocator),
-    };
-
-    span.merge(.init(self.lexer.index, self.file));
-    const nodeid = try self.builder.add_node(.type_interface, span, node);
-    return nodeid;
-}
-
 // ---- START EXPRESSIONS ----
 
 /// Parses an expression
@@ -1280,9 +1245,22 @@ fn expression_return(self: *@This()) !AstNodeId {
         const nodeid = try self.builder.add_node(.return_stmt, span, node);
         return nodeid;
     }
-    return try self.expression_match();
+    return try self.expression_import();
 }
 
+fn expression_import(self: *@This()) !AstNodeId {
+    var span: common.Span = .init(self.lexer.index, self.file);
+    if (self.next_if(.keyword_import)) |_| {
+        const expr = try self.expression();
+        const node = Ast.Import {
+            .expr = expr,
+        };
+        span.merge(.init(self.lexer.index, self.file));
+        const nodeid = try self.builder.add_node(.import, span, node);
+        return nodeid;
+    }
+    return try self.expression_match();
+}
 
 
 fn expression_block(self: *@This()) !AstNodeId {
@@ -2037,6 +2015,16 @@ fn expression_literal(self: *@This()) anyerror!AstNodeId {
 
     const errid = try self.context.session.push(try err.get_error_type(self.allocator));
     span.merge(.init(self.lexer.index, self.file));
+
+    while (!self.is_next_one_of(.{
+        .keyword_let,
+        .semicolon,
+        .keyword_for,
+        .keyword_while,
+        .keyword_fn,
+        .eq})) {
+        _ = self.next() catch break;
+    }
     const out = try self.builder.add_node(.poison, self.previous_token.span, Ast.Poison { .error_id = errid });
     return out;
 }

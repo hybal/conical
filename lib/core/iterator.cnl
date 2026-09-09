@@ -7,7 +7,7 @@ mod type enum {
 
 /// The main iterator interface.
 /// This interface is required to use the `for x in a` construct on a type.
-let IteratorI = interface {
+let IteratorI = impl {
     /// Advances the iterator and returns the result.
     /// .end is returned at the end of iteration.
     /// There are no guarantees that calling next again after .end won't result in further values.

@@ -142,10 +142,6 @@ pub const TypeImpl = struct {
     declarations: []AstNodeId,
 };
 
-pub const TypeInterface = struct {
-    decls: []AstNodeId,
-};
-
 pub const TypeUnaryExprKind = enum {
     negate,
 };
@@ -268,7 +264,7 @@ pub const ItemKind = enum {
 };
 
 pub const Import = struct {
-    path: AstNodeId,
+    expr: AstNodeId,
 };
 
 pub const ReturnStmt = struct {
@@ -425,7 +421,6 @@ pub const AstKind = enum {
     type_enum,
     type_struct,
     type_impl,
-    type_interface,
     type_set,
     type_range,
     type_use_mod,
@@ -478,7 +473,6 @@ pub const Ast = struct {
     type_enum: []const TypeEnum,
     type_struct: []const TypeStruct,
     type_impl: []const TypeImpl,
-    type_interface: []const TypeInterface,
     type_set: []const TypeSet,
     type_range: []const TypeRange,
     assignment: []const Assignment,

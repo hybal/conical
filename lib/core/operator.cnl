@@ -26,87 +26,87 @@ mod type enum {
     ArithI: ArithI,
 };
 
-let AddI = type interface {
+let AddI = type impl {
     fn __operator_add(self: anytype, other: anytype) anytype;
 };
 
-let SubI = type interface {
+let SubI = type impl {
     fn __operator_subtract(self: anytype, other: anytype) anytype;
 };
 
-let MulI = type interface {
+let MulI = type impl {
     fn __operator_multiply(self: anytype, other: anytype) anytype;
 };
 
-let DivI = type interface {
+let DivI = type impl {
     fn __operator_divide(self: anytype, other: anytype) anytype;
 };
 
-let RemI = type interface {
+let RemI = type impl {
     fn __operator_remainder(self: anytype, other: anytype) anytype;
 };
 
-let NegI = type interface {
+let NegI = type impl {
     fn __operator_negate(self: anytype, other: anytype) anytype;
 };
 
-let LShiftI = type interface {
+let LShiftI = type impl {
     fn __operator_left_shift(self: anytype, other: anytype) anytype;
 };
 
-let RShiftI = type interface {
+let RShiftI = type impl {
     fn __operator_right_shift(self: anytype, other: anytype) anytype;
 };
 
-let BitOrI = type interface {
+let BitOrI = type impl {
     fn __operator_bitwise_or(self: anytype, other: anytype) anytype;
 };
 
-let BitAndI = type interface {
+let BitAndI = type impl {
     fn __operator_bitwise_and(self: anytype, other: anytype) anytype;
 };
 
-let BitXorI = type interface {
+let BitXorI = type impl {
     fn __operator_bitwise_xor(self: anytype, other: anytype) anytype;
 };
 
-let EqI = type interface {
+let EqI = type impl {
     fn __operator_eq(self: anytype, other: anytype) anytype;
 };
 
-let NEqI = type interface {
+let NEqI = type impl {
     fn __operator_neq(self: anytype, other: anytype) anytype;
 };
 
-let LessThenI = type interface {
+let LessThenI = type impl {
     fn __operator_less_then(self: anytype, other: anytype) anytype;
 };
 
-let GreaterThenI = type interface {
+let GreaterThenI = type impl {
     fn __operator_greater_then(self: anytype, other: anytype) anytype;
 };
 
-let LessThenEqualI = type interface {
+let LessThenEqualI = type impl {
     fn __operator_less_then_equal(self: anytype, other: anytype) anytype;
 };
 
-let GreaterThenEqualI = type interface {
+let GreaterThenEqualI = type impl {
     fn __operator_greater_then_equal(self: anytype, other: anytype) anytype;
 };
 
-let IndexI = type interface {
+let IndexI = type impl {
     fn __operator_index(self: anytype, index: anytype) anytype;
 };
 
-let IndexMutI = type interface {
+let IndexMutI = type impl {
     fn __operator_index_set(self: anytype, index: anytype, value: anytype);
 };
 
-let SliceI = type interface {
+let SliceI = type impl {
     fn __operator_slice(self: anytype, start: anytype, end: anytype) anytype;
 };
 
-let AutoDropI = type interface {
+let AutoDropI = type impl {
     fn __drop(self: anytype);
 };
 

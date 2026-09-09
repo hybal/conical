@@ -317,14 +317,6 @@ fn lower_return(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
 }
  
 
-fn lower_path(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
-    std.debug.assert(self.tree.get(nodeid).@"0" == .path);
-    const node: *ast.Path = @ptrCast(@alignCast(self.tree.get(nodeid).@"1"));
-    _ = node;
-    unreachable;
-}
- 
-
 fn lower_lambda(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
     std.debug.assert(self.tree.get(nodeid).@"0" == .lambda);
     const node: *ast.Lambda = @ptrCast(@alignCast(self.tree.get(nodeid).@"1"));
@@ -742,7 +734,6 @@ fn lower_while(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
     try nnodes.append(self.allocator, brkid);
     const nblock = hir.Block {
         .scope = 0,
-        .mod = null,
         .statements = try nnodes.toOwnedSlice(self.allocator),
     };
     const nblockid = try self.builder.add_node(.block, .init(0, self.file), nblock);
