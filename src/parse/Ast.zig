@@ -73,6 +73,7 @@ pub const TypeBinaryOp = enum {
 
 pub const TypeModifierOp = union(enum) {
     Reference,
+    ReferenceMut,
     Slice,
     Array: AstNodeId,
 };
@@ -115,10 +116,6 @@ pub const TypeRange = struct {
     end_inclusive: bool,
 };
 
-pub const TypeSet = struct {
-    values: []AstNodeId,
-};
-
 pub const TypeLabel = struct {
     label: Ident,
     expr: AstNodeId,
@@ -142,15 +139,6 @@ pub const TypeImpl = struct {
     declarations: []AstNodeId,
 };
 
-pub const TypeUnaryExprKind = enum {
-    negate,
-};
-
-pub const TypeUnaryExpr = struct {
-    kind: TypeUnaryExprKind,
-    expr: AstNodeId,
-};
-
 pub const TypeLiteral = union(enum) {
     value: Token,
     symbol: Ident,
@@ -158,16 +146,6 @@ pub const TypeLiteral = union(enum) {
     @"type",
     discard,
 };
-
-pub const TypeUseMod = struct {
-    kind: TypeUseModKind,
-    expr: AstNodeId,
-};
-
-pub const TypeUseModKind = enum {
-    relevant,
-};
-
 
 pub const TerminalType = union(enum) {
     value: Token,
@@ -187,12 +165,6 @@ pub const Initializer = struct {
     fields: []InitializerField,
 };
 
-pub const TypeDecl = struct {
-    ty: AstNodeId,
-    ident: Ident,
-};
-
-
 //a variable decleration ast node
 pub const VarDecl = struct {
     id: BindingId,
@@ -205,6 +177,7 @@ pub const BindingModifierKind = enum {
     mut,
     move,
 };
+
 pub const BindingModifier = struct {
     span: common.Span,
     kind: BindingModifierKind,
@@ -222,21 +195,6 @@ pub const FnDecl = struct {
     params: []FnParam,
     return_ty: ?AstNodeId,
     body: ?AstNodeId,
-};
-
-pub const Generic = struct {
-    ident: Ident,
-    expr: ?AstNodeId,
-};
-pub const EvalModifier = enum {
-    pure,
-    @"inline",
-    @"comptime",
-};
-
-pub const FnMod = struct {
-    kind: EvalModifier,
-    span: common.Span,
 };
 
 pub const Linkage = struct {
@@ -307,17 +265,6 @@ pub const AttributeList = struct {
     value: AstNodeId,
 };
 
-pub const Refinement = struct {
-    a: Ident,
-    b: ?Ident,
-};
-pub const IfStmt = struct {
-    condition: AstNodeId,
-    block: AstNodeId,
-    else_block: ?AstNodeId,
-    refinements: ?[]Refinement,
-};
-
 pub const Match = struct {
     arms: []AstNodeId,
     expr: AstNodeId,
@@ -327,18 +274,6 @@ pub const MatchArm = struct {
     pattern: AstNodeId,
     captures: ?[]Ident,
     block: AstNodeId,
-};
-
-pub const Pattern = union(enum) {
-    literal: AstNodeId,
-    range: AstNodeId,
-    compound: AstNodeId,
-    catch_all,
-};
-
-pub const MatchCompoundLiteral = struct {
-    ids: []Ident,
-    values: []AstNodeId,
 };
 
 pub const LoopControlType = enum {
@@ -364,30 +299,14 @@ pub const WhileLoop = struct {
     condition: AstNodeId,
     block: AstNodeId
 };
-pub const Cast = struct {
-    expr: AstNodeId,
-    ty: AstNodeId,
-};
-pub const Ternary = struct {
-    condition: AstNodeId,
-    true_path: AstNodeId,
-    false_path: AstNodeId
-};
 
 pub const Block = struct {
     exprs: []AstNodeId,
 };
 
-pub const ModBlock = struct {
-    block: AstNodeId,
-    mod: EvalModifier,
-};
-
 pub const Poison = struct {
     error_id: ErrorId,
 };
-
-pub const Unit = struct {};
 
 pub const Program = struct {
     items: []AstNodeId,
@@ -404,14 +323,12 @@ pub const AstNode = struct {
 
 pub const AstKind = enum {
     poison,
-    unit,
     item,
     mod_stmt,
     binary_expr,
     unary_expr,
     terminal,
     type_binary_expr,
-    type_unary_expr,
     type_metadata,
     type_literal,
     type_modifier,
@@ -421,26 +338,20 @@ pub const AstKind = enum {
     type_enum,
     type_struct,
     type_impl,
-    type_set,
     type_range,
-    type_use_mod,
     assignment,
     match,
     match_arm,
-    match_pattern,
-    match_compound_literal,
     while_loop,
     for_loop,
     loop,
     loop_control,
     block,
-    mod_block,
     var_decl,
     fn_decl,
     fn_call,
     lambda,
     return_stmt,
-    type_decl,
     terminated,
     initializer,
     access_operator,
@@ -456,42 +367,35 @@ pub const Ast = struct {
     node: []const AstNode,
     poison: []const Poison,
     span: []const common.Span,
-    unit: []const Unit,
     item: []const Item,
     mod_stmt: []const ModStmt,
     binary_expr: []const BinaryExpr,
     unary_expr: []const UnaryExpr,
     terminal: []const Terminal,
     type_binary_expr: []const TypeBinaryExpr,
-    type_unary_expr: []const TypeUnaryExpr,
+    type_metadata: []const TypeMetadata,
+    type_literal: []const TypeLiteral,
     type_modifier: []const TypeModifier,
     type_prefix: []const TypePrefix,
-    type_metadata: []const TypeMetadata,
     type_label: []const TypeLabel,
     type_default: []const TypeDefault,
-    type_literal: []const TypeLiteral,
     type_enum: []const TypeEnum,
     type_struct: []const TypeStruct,
     type_impl: []const TypeImpl,
-    type_set: []const TypeSet,
     type_range: []const TypeRange,
     assignment: []const Assignment,
     match: []const Match,
     match_arm: []const MatchArm,
-    match_pattern: []const Pattern,
-    match_compound_literal: []const MatchCompoundLiteral,
     while_loop: []const WhileLoop,
     for_loop: []const ForLoop,
     loop: []const Loop,
     loop_control: []const LoopControl,
     block: []const Block,
-    mod_block: []const ModBlock,
     var_decl: []const VarDecl,
     fn_decl: []const FnDecl,
     fn_call: []const FnCall,
     lambda: []const Lambda,
     return_stmt: []const ReturnStmt,
-    type_decl: []const TypeDecl,
     terminated: []const Terminated,
     initializer: []const Initializer,
     access_operator: []const AccessOperator,
@@ -499,7 +403,6 @@ pub const Ast = struct {
     unwrap: []const Unwrap,
     slice: []const SliceOp,
     import: []const Import,
-    type_use_mod: []const TypeUseMod,
     attribute_list: []const AttributeList,
 
     pub fn get(self: *const @This(), id: AstNodeId) struct {AstKind, *anyopaque} {

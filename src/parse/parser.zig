@@ -155,7 +155,6 @@ fn peek(self: *@This()) ?lex.Token {
 /// Returns error.EOF if it runs out of input unexpectedly.
 /// Returns other allocator errors.
 pub fn parse(self: *@This()) !Ast.Ast {
-
     return try self.program();
 }
 
@@ -845,7 +844,7 @@ fn type_expression_unary(self: *@This()) !AstNodeId {
     // ( '&' | '[]' | '[' EXPRESSION ']' )*
     while (self.is_next_one_of(.{ .amp, .amp2, .open_square })) {
         const tok = self.next() catch unreachable;
-
+        const is_mut = self.next_if(.keyword_mut) != null;
         if (tok.tag == .open_square and !self.is_next(.close_square)) {
             const array_expr = try self.expression();
             if (!try self.expect(.close_square)) {
@@ -862,9 +861,9 @@ fn type_expression_unary(self: *@This()) !AstNodeId {
             try mods.append(self.allocator, .Slice);
         } else if (tok.tag == .amp2) {
             try mods.append(self.allocator, .Reference);
-            try mods.append(self.allocator, .Reference);
+            try mods.append(self.allocator, if (is_mut) .ReferenceMut else .Reference);
         } else {
-            try mods.append(self.allocator, .Reference);
+            try mods.append(self.allocator, if (is_mut) .ReferenceMut else .Reference);
         }
     }
 
