@@ -30,15 +30,15 @@ pub fn main(init: std.process.Init) !u8 {
     const pathf = try common.path.Path.create(path.?, gpa);
     const file = try ctx.file_store.put(.{ .file = pathf });
     const buffer = try std.Io.Dir.cwd().readFileAlloc(init.io, path.?, gpa, .unlimited);
-//    _ = hir;
+    //_ = hir;
     const buff: []u8 = try gpa.alloc(u8, 10*1024);
     var parser = try parse.init(&ctx, buffer, file, gpa);
     const ast = parser.parse() catch |e| {
         return e;
     };
     _ = ast;
-//    var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
-//    _ = try hir_ctx.lower();
+    //var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
+    //_ = try hir_ctx.lower();
     const stderr = std.debug.lockStderr(buff);
     try ctx.session.emit(&ctx, init.io, &stderr.file_writer.interface);
     std.debug.unlockStderr();

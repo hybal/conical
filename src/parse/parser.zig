@@ -27,7 +27,6 @@ previous_token: lex.Token = undefined,
 
 /// Initialize the parser from an already existing Lexer instance
 pub fn init_from_lexer(in: lex.Lexer, context: *common.Context, gpa: std.mem.Allocator) @This() {
-
     return .{
         .lexer = in,
         .allocator = gpa,
@@ -39,7 +38,6 @@ pub fn init_from_lexer(in: lex.Lexer, context: *common.Context, gpa: std.mem.All
 
 /// Initialize the parser from source
 pub fn init(context: *common.Context, buffer: []const u8, file: common.FileId, gpa: std.mem.Allocator) !@This() {
-
     return .{
         .lexer = try lex.Lexer.init(buffer, file),
         .allocator = gpa,
@@ -50,7 +48,6 @@ pub fn init(context: *common.Context, buffer: []const u8, file: common.FileId, g
 }
 
 pub fn deinit(self: *@This()) void {
-
     self.builder.deinit();
 }
 
@@ -59,7 +56,6 @@ pub fn deinit(self: *@This()) void {
 /// returns error.EOF at end of stream.
 /// Does essentially the same thing as `next_if` just with a different intention.
 fn expect_ret(self: *@This(), tag: lex.Tag) !?lex.Token {
-
     if (self.is_next(tag)) {
         return try self.next();
     }
@@ -70,7 +66,6 @@ fn expect_ret(self: *@This(), tag: lex.Tag) !?lex.Token {
 /// Returns true if present false otherwise.
 /// Returns error.EOF if at end of stream.
 fn expect(self: *@This(), tag: lex.Tag) !bool {
-
     if (!self.is_next(tag)) {
         return false;
     }
@@ -81,7 +76,6 @@ fn expect(self: *@This(), tag: lex.Tag) !bool {
 /// Checks all tags in `values` to see if any of them match the next token.
 /// If it does it just returns whether it found one, it does not advance the lexer.
 fn is_next_one_of(self: *@This(), comptime values: anytype) bool {
-
     const next_tok_option = self.peek();
     if (next_tok_option == null) return false;
     const next_tok = next_tok_option.?;
@@ -95,7 +89,6 @@ fn is_next_one_of(self: *@This(), comptime values: anytype) bool {
 /// Checks if the next token is `tag`, returns true if so, false otherwise.
 /// Does not advance the lexer.
 fn is_next(self: *@This(), tag: lex.Tag) bool {
-
     const next_tok = self.peek();
     if (next_tok == null) return false;
     return next_tok.?.tag == tag;
@@ -104,7 +97,6 @@ fn is_next(self: *@This(), tag: lex.Tag) bool {
 /// Checks if the next token is `tag`, returns it if so, null otherwise.
 /// Does advance the lexer if correct token.
 fn next_if(self: *@This(), tag: lex.Tag) ?lex.Token {
-
     if (self.is_next(tag)) return self.next() catch unreachable;
     return null;
 }
@@ -113,7 +105,6 @@ fn next_if(self: *@This(), tag: lex.Tag) ?lex.Token {
 /// Returns error.EOF if at end of input.
 /// Respects `restore`
 fn next(self: *@This()) !lex.Token {
-
     if (self.saved_token) |prev| {
         self.saved_token = null;
         self.previous_token = prev;
@@ -130,7 +121,6 @@ fn next(self: *@This()) !lex.Token {
 
 /// Resets the lexer to right before `tok` and saves `tok`. 
 fn restore(self: *@This(), tok: lex.Token) void {
-
     self.saved_token = tok;
     self.lexer.index = tok.span.start;
     self.previous_token = tok;
@@ -163,7 +153,6 @@ pub fn parse(self: *@This()) !Ast.Ast {
 /// Parser module declaration and any number of top-level declarations.
 /// Corresponds to grammar rule `PROGRAM`
 fn program(self: *@This()) anyerror!Ast.Ast {
-
     var items = std.ArrayList(AstNodeId).empty;
     // ITEM*
     while (self.peek() != null and self.lexer.has_next()) {
@@ -182,9 +171,24 @@ fn program(self: *@This()) anyerror!Ast.Ast {
 // Parses a top-level declaration / item
 // Corresponds to grammar rule `ITEM`
 fn item(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     const attributes = try self.try_parse_attributes();
+    span.merge(.init(self.lexer.index, self.file));
+    const nodeid = try self.mod_statement();
+    const out = if (attributes) |attribs| blk: {
+        const ats = Ast.AttributeList {
+            .attributes = attribs,
+            .value = nodeid,
+        };
+        const atsid = try self.builder.add_node(.attribute_list, span, ats);
+        break :blk atsid;
+    } else nodeid;
+    return out;
+}
+
+
+fn mod_statement(self: *@This()) !AstNodeId {
+    var span: common.Span = .init(self.lexer.index, self.file);
     if (self.next_if(.keyword_mod)) |key_tok| {
         const expr = try self.expression();
         if (!try self.expect(.semicolon)) {
@@ -200,201 +204,83 @@ fn item(self: *@This()) !AstNodeId {
         };
         span.merge(.init(self.lexer.index, self.file));
         const mod_nodeid = try self.builder.add_node(.mod_stmt, span, mod_node);
-        const node = Ast.Item {
-            .item = mod_nodeid,
-            .item_kind = .mod_expr,
-            .linkage = null,
-        };
-        span.merge(.init(self.lexer.index, self.file));
-        const nodeid = try self.builder.add_node(.item, span, node);
-        return nodeid;
+        return mod_nodeid;
     }
-    // `extern`/`export`
-    const link = try self.linkage();
-    // We parse function modifiers here to make things easier.
-    // TODO: move this to function parsing
-    const peek_tok = self.peek();
-    if (peek_tok == null) {
-        return error.EOF;
-    }
-    // Switches over the next token to dispatch to correct parse rule.
-    // Also handles multiple module declarations
-    const kind: struct {Ast.ItemKind, AstNodeId }= switch (peek_tok.?.tag) {
-        .keyword_fn => .{ .function, try self.function_declaration()},
-        .keyword_let => .{ .binding, try self.let_binding()},
-        else => {
-            const err = errors.UnexpectedTokenError {
-                .found = peek_tok.?,
-                .notes = &.{ "top-level can only contain functions, imports, and variables" },
-            };
-            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-            _ = self.next() catch {};
-            span.merge(.init(self.lexer.index, self.file));
-            while (!self.is_next_one_of(.{ 
-                .keyword_fn, 
-                .keyword_let, 
-                .eq, 
-                .keyword_while, 
-                .keyword_for, 
-                .keyword_match,
-                .semicolon})) {
-                _ = self.next() catch break;
-            }
-            const poison_node = Ast.Poison {
-                .error_id = errid,
-            };
-            const poisonid = try self.builder.add_node(.poison, span, poison_node);
-            return poisonid;
-
-
-        },
-    };
-
-    // We don't really need to do this, but its here.
-    if (link) |l| span.merge(l.span);
-
-    span.merge(.init(self.lexer.index, self.file));
-    const node = Ast.Item {
-        .item = kind.@"1",
-        .item_kind = kind.@"0",
-        .linkage = link,
-    };
-
-    const nodeid = try self.builder.add_node(
-        .item,
-        span,
-        node,
-    );
-
-    const out = if (attributes) |attribs| blk: {
-        const ats = Ast.AttributeList {
-            .attributes = attribs,
-            .value = nodeid,
-        };
-
-        const atsid = try self.builder.add_node(.attribute_list, span, ats);
-        break :blk atsid;
-    } else nodeid;
-
-    return out;
-
-}
-
-
-// Parses item linkage
-fn linkage(self: *@This()) !?Ast.Linkage {
-    if (self.next_if(.keyword_extern)) |tok| {
-        return .{
-            .kind = .@"extern",
-            .span = tok.span
-        };
-    }
-    if (self.next_if(.keyword_export)) |tok| {
-        return .{
-            .kind = .@"export",
-            .span = tok.span,
-        };
-    }
-    return null;
-}
-
-// Parses function modifers.
-fn function_modifiers(self: *@This()) ![]Ast.FnMod {
-
-    var mods: std.ArrayList(Ast.FnMod) = .empty;
-    while (self.is_next_one_of(.{.keyword_inline, .keyword_pure, .keyword_comptime})) {
-        const tok = try self.next();
-        const kind: Ast.EvalModifier = switch (tok.tag) {
-            .keyword_inline => .@"inline",
-            .keyword_pure => .pure,
-            .keyword_comptime => .@"comptime",
-            else => unreachable,
-        };
-        try mods.append(self.allocator, .{ .kind = kind, .span = tok.span });
-    }
-    return try mods.toOwnedSlice(self.allocator);
+    return self.let_binding();
 }
 
 // Parses a let binding
 // Corresponds to grammar rule `LET_BINDING`
 fn let_binding(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
-    // KEYWORD_LET
-    const let_keyword = try self.expect_ret(.keyword_let);
-    if (let_keyword == null) {
-        //FATAL: This should never be null, there is a problem in the compiler
-        return error.FatalError;
-    }
-    span.merge(let_keyword.?.span);
-    // BINDING_MODIFIER
-    const modifier = try self.binding_modifier();
+    if (self.next_if(.keyword_let)) |_| {
+        const modifier = try self.binding_modifier();
+        // IDENT
+        const ident_tmp = if (self.is_next_one_of(.{.ident, .underscore})) self.next() catch unreachable else null;
+        var ident: Ast.Ident = undefined;
+        if (ident_tmp == null) {
+            // Expected identifier
+            const err = errors.ExpectedTokenError {
+                .expected = .ident,
+                .span = .init(self.previous_token.span.end, self.file),
+            };
+            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+            return errid;
+        } else {
+            ident = if (ident_tmp.?.tag == .ident) .{ .span = .make_a(ident_tmp.?.span) } else .discard;
+        }
+        // { ':' TYPE_EXPRESSION }
+        var typeexpr: ?AstNodeId = null;
+        if (self.next_if(.colon)) |tok| {
+            span.merge(tok.span);
+            typeexpr = try self.type_expression();
+            span.merge(self.builder.get_span(typeexpr.?));
+        }
 
-    // IDENT
-    const ident_tmp = if (self.is_next_one_of(.{.ident, .underscore})) self.next() catch unreachable else null;
-    var ident: Ast.Ident = undefined;
-    if (ident_tmp == null) {
-        // Expected identifier
-        const err = errors.ExpectedTokenError {
-            .expected = .ident,
-            .span = .init(self.previous_token.span.end, self.file),
+        // '='
+        if (!try self.expect(.eq)) {
+            //ERROR: Expected '='
+            const err = errors.ExpectedTokenError {
+                .expected = .eq,
+                .span = .init(self.previous_token.span.end, self.file),
+            };
+            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+            _ = errid;
+        }
+        // EXPRESSION
+        const expr = try self.expression();
+
+        // ';'
+        if (!try self.expect(.semicolon)) {
+            //ERROR: Missing semicolon
+            const err = errors.ExpectedTokenError {
+                .expected = .semicolon,
+                .span = .init(self.previous_token.span.end, self.file)
+            };
+
+            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+            _ = errid;
+        }
+        span.merge(.init(self.lexer.index, self.file));
+        const binding_id = Ast.BindingId {
+            .id = ident,
+            .modifier = modifier,
         };
-        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-        return errid;
-    } else {
-        ident = if (ident_tmp.?.tag == .ident) .{ .span = .make_a(ident_tmp.?.span) } else .discard;
-    }
-    // { ':' TYPE_EXPRESSION }
-    var typeexpr: ?AstNodeId = null;
-    if (self.next_if(.colon)) |tok| {
-        span.merge(tok.span);
-        typeexpr = try self.type_expression();
-        span.merge(self.builder.get_span(typeexpr.?));
-    }
-
-    // '='
-    if (!try self.expect(.eq)) {
-        //ERROR: Expected '='
-        const err = errors.ExpectedTokenError {
-            .expected = .eq,
-            .span = .init(self.previous_token.span.end, self.file),
-        };
-        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-        _ = errid;
-    }
-    // EXPRESSION
-    const expr = try self.expression();
-
-    // ';'
-    if (!try self.expect(.semicolon)) {
-        //ERROR: Missing semicolon
-        const err = errors.ExpectedTokenError {
-            .expected = .semicolon,
-            .span = .init(self.previous_token.span.end, self.file)
+        const node = Ast.VarDecl {
+            .id = binding_id,
+            .initialize = expr,
+            .ty = typeexpr,
         };
 
-        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-        _ = errid;
-    }
-    span.merge(.init(self.lexer.index, self.file));
-    const binding_id = Ast.BindingId {
-        .id = ident,
-        .modifier = modifier,
-    };
-    const node = Ast.VarDecl {
-        .id = binding_id,
-        .initialize = expr,
-        .ty = typeexpr,
-    };
-
-    const nodeid = try self.builder.add_node(.var_decl, span, node);
-    return nodeid;
+        const nodeid = try self.builder.add_node(.var_decl, span, node);
+        return nodeid;
+    } 
+    return try self.function_declaration();
 }
 
 /// Parses a binding modifier.
 /// Corresponds to grammar rule `BINDING_MODIFIER`
 fn binding_modifier(self: *@This()) !?Ast.BindingModifier {
-
     if (!self.is_next_one_of(.{.keyword_alias, .keyword_mut, .keyword_move})) return null;
     const tok = try self.next();
     const binding_kind: Ast.BindingModifierKind = switch(tok.tag) {
@@ -412,149 +298,154 @@ fn binding_modifier(self: *@This()) !?Ast.BindingModifier {
 /// Parses a function declaration.
 /// Corresponds to grammar rule `FUNCTION_DECLARATION`
 fn function_declaration(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
+    if (self.next_if(.keyword_fn)) |_| {
+        const id = try self.expect_ret(.ident);
+        if (id == null) {
+            const err = errors.ExpectedTokenError {
+                .expected = .ident,
+                .span = .init(self.previous_token.span.end, self.file),
+                .help = "Functions need a name"
+            };
+            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+            const errnode = try self.builder.add_node(.poison, span, Ast.Poison { .error_id = errid });
+            return errnode;
+        }
+        span.merge(.init(self.lexer.index, self.file));
 
-    if (!try self.expect(.keyword_fn)) {
-        // FATAL: this function should never be called without a 'fn' token
-        return error.FATAL;
-    }
+        if (!try self.expect(.open_paren)) {
+            const err = errors.ExpectedTokenError {
+                .expected = .open_paren,
+                .span = .init(self.previous_token.span.end, self.file),
+                .help = "Missing parameter list or parenthesis",
+            };
+            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+            _ = errid;
+        }
 
-    const id = try self.expect_ret(.ident);
-    if (id == null) {
-        const err = errors.ExpectedTokenError {
-            .expected = .ident,
-            .span = .init(self.previous_token.span.end, self.file),
-            .help = "Functions need a name"
-        };
-        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-        const errnode = try self.builder.add_node(.poison, span, Ast.Poison { .error_id = errid });
-        return errnode;
-    }
-    span.merge(.init(self.lexer.index, self.file));
+        var params: std.ArrayList(Ast.FnParam) = .empty;
+        while (!self.is_next(.close_paren)) {
+            const modifier = try self.binding_modifier();
+            const is_generic = self.next_if(.dollar) != null;
+            if (self.is_next_one_of(.{ .ident, .underscore})) {
+                const param_id = self.next() catch unreachable;
+                var type_expr: ?AstNodeId = null;
+                if (!is_generic) {
+                    if (!try self.expect(.colon)) {
+                        const err = errors.ExpectedTokenError {
+                            .expected = .colon,
+                            .span = .init(param_id.span.end, self.file),
+                        };
 
-    if (!try self.expect(.open_paren)) {
-        const err = errors.ExpectedTokenError {
-            .expected = .open_paren,
-            .span = .init(self.previous_token.span.end, self.file),
-            .help = "Missing parameter list or parenthesis",
-        };
-        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-        _ = errid;
-    }
+                        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                        _ = errid;
+                    }
 
-    var params: std.ArrayList(Ast.FnParam) = .empty;
-    while (!self.is_next(.close_paren)) {
-        const modifier = try self.binding_modifier();
-        const is_generic = self.next_if(.dollar) != null;
-        if (self.is_next_one_of(.{ .ident, .underscore})) {
-            const param_id = self.next() catch unreachable;
-            var type_expr: ?AstNodeId = null;
-            if (!is_generic) {
-                if (!try self.expect(.colon)) {
+                    type_expr = try self.type_expression();
+                } else {
+                    if (self.next_if(.colon)) |_| {
+                        type_expr = try self.type_expression();
+                    }
+                }
+                const idd: Ast.Ident = if (param_id.tag == .ident) .{ .span = .make_a(param_id.span) } else .discard;
+                const bind_id = Ast.BindingId {
+                    .id = idd,
+                    .modifier = modifier,
+                };
+
+
+                if (!self.is_next(.comma) and !self.is_next(.close_paren)) {
                     const err = errors.ExpectedTokenError {
-                        .expected = .colon,
-                        .span = .init(param_id.span.end, self.file),
+                        .expected = .comma,
+                        .span = .init(self.previous_token.span.end, self.file),
+                        .help = "Expected comma between function parameters",
+                    };
+                    const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                    _ = errid;
+                } else {
+                    _ = self.next_if(.comma);
+                }
+                const param = Ast.FnParam {
+                    .id = bind_id,
+                    .is_generic = is_generic,
+                    .mod = modifier,
+                    .ty = type_expr,
+                };
+
+                try params.append(self.allocator, param);
+            } 
+        }
+        _ = try self.expect(.close_paren);
+
+        const ret_ty = if (!self.is_next_one_of(.{.fat_arrow, .semicolon})) try self.type_expression() else null;
+
+        var expr: ?AstNodeId = null;
+
+        if (self.next_if(.fat_arrow)) |_| {
+            // This is slightly fragile, if any other form of syntax is added to blocks this will break
+            if (!self.is_next_one_of(.{ .open_bracket, .at })) {
+                expr = try self.expression();
+                if (!try self.expect(.semicolon)) {
+                    const err = errors.ExpectedTokenError {
+                        .expected = .semicolon,
+                        .span = .init(self.previous_token.span.end, self.file),
+                        .help = "Inline expressions must end with a semicolon",
                     };
 
                     const errid = try self.context.session.push(try err.get_error_type(self.allocator));
                     _ = errid;
                 }
-
-                type_expr = try self.type_expression();
             } else {
-                if (self.next_if(.colon)) |_| {
-                    type_expr = try self.type_expression();
+                expr = try self.expression_block();
+
+                if (self.next_if(.semicolon)) |tok| {
+                    const err = errors.UnexpectedTokenError {
+                        .found = tok,
+                        .notes = &[1][]const u8{ "you shouldn't end a block in a semicolon" },
+                    };
+                    const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                    _ = errid;
                 }
             }
-            const idd: Ast.Ident = if (param_id.tag == .ident) .{ .span = .make_a(param_id.span) } else .discard;
-            const bind_id = Ast.BindingId {
-                .id = idd,
-                .modifier = modifier,
-            };
-
-
-            if (!self.is_next(.comma) and !self.is_next(.close_paren)) {
-                const err = errors.ExpectedTokenError {
-                    .expected = .comma,
-                    .span = .init(self.previous_token.span.end, self.file),
-                    .help = "Expected comma between function parameters",
-                };
-                const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-                _ = errid;
-            } else {
-                _ = self.next_if(.comma);
-            }
-            const param = Ast.FnParam {
-                .id = bind_id,
-                .is_generic = is_generic,
-                .mod = modifier,
-                .ty = type_expr,
-            };
-
-            try params.append(self.allocator, param);
-        } 
-    }
-    _ = try self.expect(.close_paren);
-
-    const ret_ty = if (!self.is_next_one_of(.{.fat_arrow, .semicolon})) try self.type_expression() else null;
-
-    var expr: ?AstNodeId = null;
-
-    if (self.next_if(.fat_arrow)) |_| {
-        // This is slightly fragile, if any other form of syntax is added to blocks this will break
-        if (!self.is_next_one_of(.{ .open_bracket, .at })) {
-            expr = try self.expression();
-            if (!try self.expect(.semicolon)) {
-                const err = errors.ExpectedTokenError {
-                    .expected = .semicolon,
-                    .span = .init(self.previous_token.span.end, self.file),
-                    .help = "Inline expressions must end with a semicolon",
-                };
-
-                const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-                _ = errid;
-            }
         } else {
-            expr = try self.expression_block();
-
-            if (self.next_if(.semicolon)) |tok| {
-                const err = errors.UnexpectedTokenError {
-                    .found = tok,
-                    .notes = &[1][]const u8{ "you shouldn't end a block in a semicolon" },
+            if (!try self.expect(.semicolon)) {
+                const err = errors.ExpectedTokensError {
+                    .expected = &[_]lex.Tag{.fat_arrow, .semicolon},
+                    .span = .init(self.previous_token.span.end, self.file),
                 };
                 const errid = try self.context.session.push(try err.get_error_type(self.allocator));
                 _ = errid;
-            }
-        }
-    } else {
-        if (!try self.expect(.semicolon)) {
-            const err = errors.ExpectedTokensError {
-                .expected = &[_]lex.Tag{.fat_arrow, .semicolon},
-                .span = .init(self.previous_token.span.end, self.file),
-            };
-            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-            _ = errid;
 
-            if (self.is_next_one_of(.{ .open_bracket, .at })) {
-                _ = try self.expression_block();
+                if (self.is_next_one_of(.{ .open_bracket, .at })) {
+                    _ = try self.expression_block();
+                }
             }
         }
+        const node = Ast.FnDecl {
+            .ident = .{ .span = .make_a(id.?.span) },
+            .body = expr,
+            .params = try params.toOwnedSlice(self.allocator),
+            .return_ty = ret_ty,
+        };
+
+        span.merge(.init(self.lexer.index, self.file));
+        const nodeid = try self.builder.add_node(.fn_decl, span, node);
+
+        return nodeid;
     }
 
-    const node = Ast.FnDecl {
-        .ident = .{ .span = .make_a(id.?.span) },
-        .body = expr,
-        .params = try params.toOwnedSlice(self.allocator),
-        .return_ty = ret_ty,
+    const err = errors.UnexpectedTokenError {
+        .found = (try self.next()),
+        .notes = &[_][]const u8 { "only variables, functions, and modules are allowed at the top-level scope" },
     };
-
+    const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+    
+    const err_node = Ast.Poison {
+        .error_id = errid,
+    };
     span.merge(.init(self.lexer.index, self.file));
-    const nodeid = try self.builder.add_node(.fn_decl, span, node);
-
-    return nodeid;
-
-
+    const err_nodeid = try self.builder.add_node(.poison, span, err_node);
+    return err_nodeid;
 }
 
 
@@ -566,14 +457,12 @@ fn function_declaration(self: *@This()) !AstNodeId {
 /// Parses a type expression
 /// Corresponds to grammar rule `TYPE_EXPRESSION`
 fn type_expression(self: *@This()) anyerror!AstNodeId {
-
     return try self.type_expression_metadata();
 }
 
 /// Parses the metadata operator, that is the associated set.
 /// Corresponds to grammar rule `TYPE_EXPRESSION_METADATA`
 fn type_expression_metadata(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     // TYPE_EXPRESSION_STRICT_INCLUSION
     var left = try self.type_expression_prefix();
@@ -594,7 +483,6 @@ fn type_expression_metadata(self: *@This()) !AstNodeId {
 }
 
 fn type_expression_prefix(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.next_if(.keyword_rel)) |_| {
         span.merge(.init(self.lexer.index, self.file));
@@ -610,7 +498,6 @@ fn type_expression_prefix(self: *@This()) !AstNodeId {
 }
 
 fn type_expression_default(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     const left = try self.type_expression_strict_inclusion();
     if ( self.is_next(.coloneq) ) {
@@ -630,10 +517,7 @@ fn type_expression_default(self: *@This()) !AstNodeId {
 
 /// Parses strict inclusion operators. Also called strict subset / strict superset.
 /// Corresponds to grammar rule `TYPE_EXPRESSION_STRICT_INCLUSION`
-/// FIXME: Somehow non-strict inclusion just disappeared?
-/// Not sure if it just wasnt added or not
 fn type_expression_strict_inclusion(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     // TYPE_EXPRESSION_MEMBERSHIP
     const left = try self.type_expression_inclusion();
@@ -660,7 +544,6 @@ fn type_expression_strict_inclusion(self: *@This()) !AstNodeId {
 
 fn type_expression_inclusion(self: *@This()) !AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
-
     const left = try self.type_expression_membership();
     while (self.is_next_one_of(.{ .lteq, .gteq })) {
         const op = self.next() catch unreachable;
@@ -685,7 +568,6 @@ fn type_expression_inclusion(self: *@This()) !AstNodeId {
 /// Parses membership operator also called set inclusion
 /// Corresponds to grammar rule `TYPE_EXPRESSION_MEMBERSHIP`
 fn type_expression_membership(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     // TYPE_EXPRESSION_DIFFERENCE
     var left = try self.type_expression_difference();
@@ -709,7 +591,6 @@ fn type_expression_membership(self: *@This()) !AstNodeId {
 /// Parses difference operator, specifically set difference, not symmetric difference.
 /// Corresponds to grammar rule `TYPE_EXPRESSION_DIFFERENCE`
 fn type_expression_difference(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     // TYPE_EXPRESSION_UNION
     var left = try self.type_expression_union();
@@ -733,7 +614,6 @@ fn type_expression_difference(self: *@This()) !AstNodeId {
 /// Parses the union operator.
 /// Corresponds to grammar rule `TYPE_EXPRESSION_UNION`
 fn type_expression_union(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     // TYPE_EXPRESSION_INTERSECTION
     var left = try self.type_expression_intersection();
@@ -757,7 +637,6 @@ fn type_expression_union(self: *@This()) !AstNodeId {
 /// Parses intersection operator.
 /// Corresponds to grammar rule `TYPE_EXPRESSION_INTERSECTION`
 fn type_expression_intersection(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     // TYPE_EXPRESSION_PRODUCT
     var left = try self.type_expression_product();
@@ -782,7 +661,6 @@ fn type_expression_intersection(self: *@This()) !AstNodeId {
 /// Parses product operator.
 /// Corresponds to grammar rule `TYPE_EXPRESSION_PRODUCT`
 fn type_expression_product(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     // TYPE_EXPRESSION_MODIFIERS
     var left = try self.type_expression_range();
@@ -838,10 +716,9 @@ fn type_expression_range(self: *@This()) !AstNodeId {
 /// Parses unary modifiers.
 /// Corresponds to grammar rule `TYPE_EXPRESSION_MODIFIERS`
 fn type_expression_unary(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var mods: std.ArrayList(Ast.TypeModifierOp) = .empty;
-    // ( '&' | '[]' | '[' EXPRESSION ']' )*
+    // ( '&' | '&' KEYWORD_MUT | '[]' | '[' EXPRESSION ']' )*
     while (self.is_next_one_of(.{ .amp, .amp2, .open_square })) {
         const tok = self.next() catch unreachable;
         const is_mut = self.next_if(.keyword_mut) != null;
@@ -940,7 +817,6 @@ fn type_expression_postfix(self: *@This()) !AstNodeId {
 /// More accurate to say that it parses things that have the same precedence as grouping.
 /// Corresponds to grammar rule `TYPE_EXPRESSION_GROUPING`
 fn type_expression_grouping(self: *@This()) anyerror!AstNodeId {
-
     // '(' TYPE_EXPRESSION ')'
     if (self.is_next(.open_paren)) {
         _ = self.next() catch unreachable;
@@ -989,7 +865,6 @@ fn type_expression_grouping(self: *@This()) anyerror!AstNodeId {
 /// Parses a label
 /// Corresponds to grammar rule `TYPE_EXPRESSION_LABEL`
 fn type_expression_label(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     const ident = try self.expect_ret(.ident);
     if (ident == null) {
@@ -1014,7 +889,6 @@ fn type_expression_label(self: *@This()) !AstNodeId {
 /// Note that this and TYPE_EXPRESSION_LITERAL are technically at the same precedence level
 ///  they are just seperated to make things like ranges more exact.
 fn type_expression_primary(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.next_if(.dot)) |_| {
         if (self.next_if(.ident)) |ident| {
@@ -1063,7 +937,6 @@ fn type_expression_primary(self: *@This()) !AstNodeId {
 /// Parses various syntax sugar
 /// Corresponds to grammar rule `TYPE_EXPRESSION_SUGAR`
 fn type_expression_sugar(self: *@This()) !AstNodeId {
-
     const peek_tok = self.peek();
     if (peek_tok == null) {
         return error.EOF;
@@ -1082,7 +955,6 @@ fn type_expression_sugar(self: *@This()) !AstNodeId {
 /// Parses the struct syntax sugar
 /// Corresponds to the grammar rule `TYPE_STRUCT_SUGAR`
 fn type_struct_sugar(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     // KEYWORD_STRUCT
     const keyword = try self.expect(.keyword_struct);
@@ -1140,7 +1012,6 @@ fn type_struct_sugar(self: *@This()) !AstNodeId {
 /// Parses enum syntax sugar
 /// Corresponds to grammar rule `TYPE_ENUM_SUGAR`
 fn type_enum_sugar(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (!try self.expect(.keyword_enum)) {
         return error.FatalError;
@@ -1188,7 +1059,6 @@ fn type_enum_sugar(self: *@This()) !AstNodeId {
 /// Parses impl syntax sugar
 /// Corresponds to grammar rule `TYPE_IMPL_SUGAR`
 fn type_impl_sugar(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     const keyword = try self.expect(.keyword_impl);
     if (!keyword) return error.FatalError;
@@ -1222,18 +1092,15 @@ fn type_impl_sugar(self: *@This()) !AstNodeId {
 /// Parses an expression
 /// Corresponds to grammar rule `EXPRESSION`
 fn expression(self: *@This()) anyerror!AstNodeId {
-
     // KEYWORD_TYPE TYPE_EXPRESSION
     if (self.next_if(.keyword_type)) |_| {
         return try self.type_expression();
     }
-
     // | EXPRESSION
     return try self.expression_return();
 }
 
 fn expression_return(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.next_if(.keyword_return)) |_| {
         const expr = try self.expression();
@@ -1263,9 +1130,7 @@ fn expression_import(self: *@This()) !AstNodeId {
 
 
 fn expression_block(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
-
     const attribs = try self.try_parse_attributes();
     if (!try self.expect(.open_bracket)) {
         const err = errors.ExpectedExpressionError {
@@ -1321,7 +1186,7 @@ fn expression_match(self: *@This()) !AstNodeId {
             const errid = try self.context.session.push(try err.get_error_type(self.allocator));
             _ = errid;
         }
-        var match_arms: std.ArrayList(AstNodeId) = .empty;
+        var match_arms: std.ArrayList(Ast.MatchArm) = .empty;
         while (!self.is_next(.close_bracket)) {
             const pattern = try self.type_expression();
             if (!try self.expect(.fat_arrow)) {
@@ -1362,16 +1227,13 @@ fn expression_match(self: *@This()) !AstNodeId {
             }
             _ = self.next_if(.comma);
 
-            const match_arm_node = Ast.MatchArm {
+            const match_arm = Ast.MatchArm {
                 .captures = if (captures.items.len == 0) null else try captures.toOwnedSlice(self.allocator),
                 .pattern = pattern,
                 .block = block,
             };
 
-            span.merge(.init(self.lexer.index, self.file));
-            const match_arm_nodeid = try self.builder.add_node(.match_arm, span, match_arm_node);
-
-            try match_arms.append(self.allocator, match_arm_nodeid);
+            try match_arms.append(self.allocator, match_arm);
         }
         _ = self.expect(.close_bracket) catch unreachable;
 
@@ -1390,7 +1252,6 @@ fn expression_match(self: *@This()) !AstNodeId {
 
 
 fn expression_logical_or(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_logical_and();
     while (self.next_if(.pipe2)) |tok| {
@@ -1409,7 +1270,6 @@ fn expression_logical_or(self: *@This()) !AstNodeId {
 }
 
 fn expression_logical_and(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_bitwise_or();
     while (self.next_if(.amp2)) |tok| {
@@ -1428,7 +1288,6 @@ fn expression_logical_and(self: *@This()) !AstNodeId {
 }
 
 fn expression_bitwise_or(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_bitwise_xor();
     while (self.next_if(.pipe)) |tok| {
@@ -1447,7 +1306,6 @@ fn expression_bitwise_or(self: *@This()) !AstNodeId {
 }
 
 fn expression_bitwise_xor(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_bitwise_and();
     while (self.next_if(.caret)) |tok| {
@@ -1466,7 +1324,6 @@ fn expression_bitwise_xor(self: *@This()) !AstNodeId {
 }
 
 fn expression_bitwise_and(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_equality();
     while (self.next_if(.amp)) |tok| {
@@ -1485,7 +1342,6 @@ fn expression_bitwise_and(self: *@This()) !AstNodeId {
 }
 
 fn expression_equality(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_relational();
     while (self.is_next_one_of(.{.eq2, .bangeq })) {
@@ -1505,7 +1361,6 @@ fn expression_equality(self: *@This()) !AstNodeId {
 }
 
 fn expression_relational(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_shift();
     while (self.is_next_one_of(.{.lt, .lteq, .gt, .gteq })) {
@@ -1525,7 +1380,6 @@ fn expression_relational(self: *@This()) !AstNodeId {
 }
 
 fn expression_shift(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_additive();
     while (self.is_next_one_of(.{.lt2, .gt2})) {
@@ -1545,7 +1399,6 @@ fn expression_shift(self: *@This()) !AstNodeId {
 }
 
 fn expression_additive(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_multiplicative();
     while (self.is_next_one_of(.{.plus, .minus})) {
@@ -1565,7 +1418,6 @@ fn expression_additive(self: *@This()) !AstNodeId {
 }
 
 fn expression_multiplicative(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     var left = try self.expression_unary();
     while (self.is_next_one_of(.{.star, .slash, .percent})) {
@@ -1585,7 +1437,6 @@ fn expression_multiplicative(self: *@This()) !AstNodeId {
 }
 
 fn expression_unary(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.is_next_one_of(.{ .minus, .bang, .tilde, .star, .amp, .amp2 })) {
         const tok = self.next() catch unreachable;
@@ -1604,7 +1455,6 @@ fn expression_unary(self: *@This()) !AstNodeId {
 fn expression_postfix(self: *@This()) !AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
     var expr = try self.expression_sequence();
-
     while (self.is_next_one_of(.{.open_paren, .open_square, .dot, .question, .question2})) {
         if (self.next_if(.open_paren)) |_| {
             var args: std.ArrayList(Ast.FnArg) = .empty;
@@ -1717,7 +1567,6 @@ fn expression_postfix(self: *@This()) !AstNodeId {
 }
 
 fn expression_sequence(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     const expr = try self.expression_initializer();
     if (self.next_if(.pipearrow)) |tok| {
@@ -1737,7 +1586,6 @@ fn expression_sequence(self: *@This()) !AstNodeId {
 }
 
 fn expression_initializer(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.next_if(.dot)) |_| {
         if (self.next_if(.ident)) |id| {
@@ -1824,7 +1672,6 @@ fn expression_initializer(self: *@This()) !AstNodeId {
 }
 
 fn expression_primary(self: *@This()) !AstNodeId {
-
     if (self.next_if(.open_paren)) |_| {
         var expr: AstNodeId = undefined;
         if (!self.is_next(.close_paren)) {
@@ -1854,7 +1701,6 @@ fn expression_primary(self: *@This()) !AstNodeId {
 
 fn expression_lambda(self: *@This()) !AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
-
     if (!try self.expect(.back_slash)) {
         //This function should never be called without checking if it should
         unreachable;
@@ -1963,7 +1809,6 @@ fn expression_lambda(self: *@This()) !AstNodeId {
 
 
 fn expression_literal(self: *@This()) anyerror!AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.is_next_one_of(.{
         .int_literal,
@@ -2035,7 +1880,6 @@ fn expression_literal(self: *@This()) anyerror!AstNodeId {
 
 //TODO: This should be changed to a precedence based approach instead of dispatch
 fn statement(self: *@This()) anyerror!AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.is_next_one_of(.{ 
         .keyword_loop,
@@ -2118,9 +1962,7 @@ fn statement(self: *@This()) anyerror!AstNodeId {
     return left;
 }
 
-
 fn loop(self: *@This()) !AstNodeId {
-
     if (self.is_next(.keyword_while)) {
         return try self.while_loop();
     }
@@ -2143,7 +1985,6 @@ fn loop(self: *@This()) !AstNodeId {
 }
 
 fn loop_block(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (!try self.expect(.open_bracket)) {
         const err = errors.ExpectedTokenError {
@@ -2177,7 +2018,6 @@ fn loop_block(self: *@This()) !AstNodeId {
 }
 
 fn while_loop(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (!try self.expect(.keyword_while)) {
         //FATAL: Called without a known while loop
@@ -2198,7 +2038,6 @@ fn while_loop(self: *@This()) !AstNodeId {
 }
 
 fn for_loop(self: *@This()) !AstNodeId {
-
     var span: common.Span = .init(self.lexer.index, self.file);
     if (!try self.expect(.keyword_for)) {
         //FATAL: Called without a known for loop
@@ -2241,7 +2080,6 @@ fn for_loop(self: *@This()) !AstNodeId {
 }
 
 fn try_parse_attributes(self: *@This()) !?[]Ast.Attribute {
-
     var attribs: std.ArrayList(Ast.Attribute) = .empty;
     while (self.is_next(.at)) {
         _ = try self.expect(.at);

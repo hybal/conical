@@ -45,7 +45,6 @@ pub const Assignment = struct {
     expr: AstNodeId
 };
 
-
 pub const Ident = union(enum) {
     span: common.Either(common.Span, ErrorId),
     discard
@@ -55,8 +54,6 @@ pub const BindingId = struct {
     id: Ident,
     modifier: ?BindingModifier,
 };
-
-
 
 pub const TypeBinaryOp = enum {
     Union,
@@ -197,28 +194,9 @@ pub const FnDecl = struct {
     body: ?AstNodeId,
 };
 
-pub const Linkage = struct {
-    span: common.Span,
-    kind: enum {
-        @"extern",
-        @"export",
-    },
-};
 
 pub const ModStmt = struct {
     expression: AstNodeId,
-};
-
-pub const Item = struct {
-    linkage: ?Linkage,
-    item_kind: ItemKind,
-    item: AstNodeId,
-};
-
-pub const ItemKind = enum {
-    function,
-    binding,
-    mod_expr,
 };
 
 pub const Import = struct {
@@ -266,7 +244,7 @@ pub const AttributeList = struct {
 };
 
 pub const Match = struct {
-    arms: []AstNodeId,
+    arms: []MatchArm,
     expr: AstNodeId,
 };
 
@@ -323,7 +301,6 @@ pub const AstNode = struct {
 
 pub const AstKind = enum {
     poison,
-    item,
     mod_stmt,
     binary_expr,
     unary_expr,
@@ -341,7 +318,6 @@ pub const AstKind = enum {
     type_range,
     assignment,
     match,
-    match_arm,
     while_loop,
     for_loop,
     loop,
@@ -367,7 +343,6 @@ pub const Ast = struct {
     node: []const AstNode,
     poison: []const Poison,
     span: []const common.Span,
-    item: []const Item,
     mod_stmt: []const ModStmt,
     binary_expr: []const BinaryExpr,
     unary_expr: []const UnaryExpr,
@@ -385,7 +360,6 @@ pub const Ast = struct {
     type_range: []const TypeRange,
     assignment: []const Assignment,
     match: []const Match,
-    match_arm: []const MatchArm,
     while_loop: []const WhileLoop,
     for_loop: []const ForLoop,
     loop: []const Loop,

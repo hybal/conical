@@ -74,16 +74,19 @@ pub const Match = struct {
 };
 
 pub const MatchArm = struct {
-    patterns: []HirNodeId,
+    pattern: HirNodeId,
     captures: []InternId,
     block: HirNodeId,
 };
 
-pub const Pattern = union(enum) {
-    literal: HirNodeId,
-    range: HirNodeId,
-    compound: HirNodeId,
-    underscore,
+pub const Attribute = struct {
+    id: InternId,
+    args: ?[]HirNodeId,
+};
+
+pub const Attributes = struct {
+    attributes: []Attribute,
+    subject: HirNodeId,
 };
 
 pub const Block = struct {
@@ -120,15 +123,11 @@ pub const TypeBinaryExpr = struct {
     right: HirNodeId,
 };
 
-pub const TypeSet = struct {
-    values: []HirNodeId,
-};
 pub const TypeTerminal = union(enum) {
     literal: TypeLiteral,
     ident: SymbolId,
     range: TypeRange,
     label: TypeLabel,
-    set: TypeSet,
 };
 pub const TypeLiteral = union(enum) {
     literal: Literal,
@@ -193,20 +192,18 @@ pub const HirKind = enum {
     unary_expr,
     access,
     assignment,
-    conditional,
     loop,
     loop_control,
     match,
-    pattern,
     block,
     binding,
     type_binary_expr,
     type_terminal,
     type_label,
     return_stmt,
-    cast,
     lambda,
     fn_call,
+    attributes
 };
 
 const HirNodeType = struct {
@@ -219,7 +216,6 @@ const HirNodeType = struct {
     loop: Loop,
     loop_control: LoopControl,
     match: Match,
-    pattern: Pattern,
     block: Block,
     binding: Binding,
     type_binary_expr: TypeBinaryExpr,
@@ -228,6 +224,7 @@ const HirNodeType = struct {
     return_stmt: Return,
     lambda: Lambda,
     fn_call: FnCall,
+    attributes: Attributes,
 };
 
 fn HirNodeTypeFinal() type {
