@@ -1,8 +1,8 @@
 /// Contains types relating to iteration.
 /// Included in the prelude
 
-mod type enum {
-    IteratorI: IteratorI,
+mod .{
+    .IteratorI = IteratorI,
 };
 
 /// The main iterator interface.

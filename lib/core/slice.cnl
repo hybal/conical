@@ -1,5 +1,5 @@
-mod type enum {
-    slice: slice,
+mod .{
+    .slice = slice,
 };
 /// Represents a view or slice of memory.
 let slice = \$T => type value: ptr * length: usize with impl {

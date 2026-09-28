@@ -1,6 +1,6 @@
 
-mod type enum {
-    Option: Option,
+mod .{
+    .Option = Option,
 };
 
 

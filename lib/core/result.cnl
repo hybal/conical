@@ -1,5 +1,5 @@
-mod type enum {
-    Result: Result,
+mod .{
+    .Result = Result,
 };
 
 let Result = \($T, $E) => type ok: T | err: E with impl {

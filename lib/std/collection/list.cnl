@@ -1,5 +1,5 @@
-mod type enum {
-    List: List,
+mod .{
+    .List = List,
 };
 let Result = core.Result;
 let Option = core.Option;

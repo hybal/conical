@@ -1,6 +1,6 @@
 /// Constants and functions common in the physical sciences
 /// All constants are checked using oeis.org, and are rounded to 20 significant figures
-mod type enum {
+mod .{
     C: C,
     PLANCK: PLANCK,
     PLANCK_REDUCED: PLANCK_REDUCED,

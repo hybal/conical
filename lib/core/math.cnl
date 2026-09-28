@@ -2,15 +2,15 @@
 /// All constants are verified via oeis.org when available, and are rounded to 160 digits
 /// Note that oeis generally does not have more digits than 150 digits, and as such constants are checked up to the digits available and are then extended using other tools
 mod type enum {
-    PI: PI,
-    TAU: TAU,
-    E: E,
-    PHI: PHI,
-    LN10: LN10,
-    LN2: LN2,
-    SQRT2: SQRT2,
-    cos: cos,
-    abs: abs,
+    .PI = PI,
+    .TAU = TAU,
+    .E = E,
+    .PHI = PHI,
+    .LN10 = LN10,
+    .LN2 = LN2,
+    .SQRT2 = SQRT2,
+    .cos = cos,
+    .abs = abs,
 };
 
 let meta = import "core/meta";
