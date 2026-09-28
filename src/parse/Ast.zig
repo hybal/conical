@@ -402,6 +402,29 @@ pub const TypeEnum = struct {
 
 };
 
+pub const TypeSet = struct {
+    values: []AstNodeId,
+
+    pub fn format(self: *const @This(), tree: *AstPrinter, w: *std.Io.Writer) !void {
+        const old_in_type = tree.in_type;
+        if (!tree.in_type and !tree.in_assumed_type) {
+            _ = try w.write("type ");
+            tree.in_type = true;
+        }
+
+
+        _ = try w.write(".{");
+        for (self.values, 0..) |v, i| {
+            try tree.format_node(v, w);
+            if (i < self.values.len -| 1) _ = try w.write(", ");
+
+        }
+        _ = try w.write("}");
+        tree.in_type = old_in_type;
+    }
+
+};
+
 pub const TypeImpl = struct {
     declarations: []AstNodeId,
 
@@ -942,6 +965,7 @@ pub const AstKind = enum {
     type_label,
     type_default,
     type_enum,
+    type_set,
     type_struct,
     type_impl,
     type_range,
@@ -985,6 +1009,7 @@ pub const Ast = struct {
     type_label: []const TypeLabel,
     type_default: []const TypeDefault,
     type_enum: []const TypeEnum,
+    type_set: []const TypeSet,
     type_struct: []const TypeStruct,
     type_impl: []const TypeImpl,
     type_range: []const TypeRange,

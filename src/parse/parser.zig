@@ -935,6 +935,28 @@ fn type_expression_primary(self: *@This()) !AstNodeId {
             span.merge(.init(self.lexer.index, self.file));
             const nodeid = try self.builder.add_node(.type_literal, span, node);
             return nodeid;
+        } else if (self.next_if(.open_bracket)) |_| {
+            var exprs: std.ArrayList(AstNodeId) = .empty;
+            while (!self.is_next(.close_bracket)) {
+                const e = try self.expression_literal();
+                try exprs.append(self.allocator, e);
+                if (!self.is_next(.comma) and !self.is_next(.close_bracket)) {
+                    const err = errors.ExpectedTokenError {
+                        .expected = .comma,
+                        .span = .init(self.previous_token.span.end, self.file),
+                    };
+                    const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                    _ = errid;
+                }
+                _ = self.next_if(.comma);
+            }
+            _ = try self.expect(.close_bracket);
+            const node = Ast.TypeSet {
+                .values = try exprs.toOwnedSlice(self.allocator),
+            };
+            span.merge(.init(self.lexer.index, self.file));
+            const nodeid = try self.builder.add_node(.type_set, span, node);
+            return nodeid;
         } else {
             const err = errors.ExpectedTokenError {
                 .expected = .ident,

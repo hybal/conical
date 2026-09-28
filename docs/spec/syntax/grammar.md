@@ -247,7 +247,7 @@ TYPE_EXPRESSION_GROUPING         ::= '(' TYPE_EXPRESSION ')'
 TYPE_EXPRESSION_LABEL            ::= IDENTIFIER ':' TYPE_EXPRESSION_GROUPING
 
 
-TYPE_EXPRESSION_PRIMARY          ::= EXPRESSION_LITERAL
+TYPE_EXPRESSION_PRIMARY          ::= TYPE_EXPRESSION_SET
                                    | KEYWORD_SELF 
                                    | KEYWORD_TYPE
                                    | KEYWORD_ANYTYPE
@@ -255,6 +255,9 @@ TYPE_EXPRESSION_PRIMARY          ::= EXPRESSION_LITERAL
                                    | KEYWORD_ANYFLOAT
                                    | KEYWORD_REL TYPE_EXPRESSION
                                    | '_'
+                                   | EXPRESSION_LITERAL
+
+TYPE_EXPRESSION_SET              ::= '.' '{' { EXPRESSION_LITERAL ( ',' EXPRESSION_LITERAL )* {','} } '}'
 
 
 TYPE_EXPRESSION_SUGAR            ::= TYPE_STRUCT_SUGAR | TYPE_ENUM_SUGAR | TYPE_IMPL_SUGAR | RANGE_LITERAL

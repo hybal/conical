@@ -355,7 +355,6 @@ pub const Binding = struct {
         if (self.modifier) |mod| {
             try mod.format(tree, w);
         }
-        _ = try w.write(" ");
         try tree.print_ident(self.id, w);
         if (self.ty) |ty| {
             const old_assumed_type = tree.in_assumed_type;
@@ -451,6 +450,8 @@ pub const TypeTerminal = union(enum) {
     range: TypeRange,
     label: TypeLabel,
     func: TypeFunction,
+    //Set is separated to enable the set of empty elements
+    set: []HirNodeId,
     Self,
     @"type",
     @"anytype",
@@ -479,6 +480,14 @@ pub const TypeTerminal = union(enum) {
             },
             .func => |func| {
                 try func.format(tree, w);
+            },
+            .set => |s| {
+                _ = try w.write(".{");
+                for (s, 0..) |ss, i| {
+                    try tree.format_node(ss, w);
+                    if (i < s.len -| 1) _ = try w.write(", ");
+                }
+                _ = try w.write("}");
             },
             .Self => _ = try w.write("Self"),
             .@"type" => _ = try w.write("type"),

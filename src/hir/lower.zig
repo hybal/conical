@@ -545,6 +545,7 @@ fn lower_single(self: *@This(), nodeid: ast.AstNodeId) anyerror!hir.HirNodeId {
         .type_label => try self.lower_type_label(nodeid),
         .type_default => try self.lower_type_default(nodeid),
         .type_enum => try self.lower_type_enum(nodeid),
+        .type_set => try self.lower_type_set(nodeid),
         .type_struct => try self.lower_type_struct(nodeid),
         .type_impl => try self.lower_type_impl(nodeid),
         .type_range => try self.lower_type_range(nodeid),
@@ -937,6 +938,24 @@ fn lower_type_enum(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
     const out = try self.make_multitype(.@"union", try variants.toOwnedSlice(self.allocator));
     return out;
 }
+
+fn lower_type_set(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
+    std.debug.assert(self.tree.get(nodeid).@"0" == .type_set);
+    const ast_node: *ast.TypeSet = @alignCast(@ptrCast(self.tree.get(nodeid).@"1"));
+
+    var exprs: std.ArrayList(hir.HirNodeId) = try .initCapacity(self.allocator, ast_node.values.len);
+    for (ast_node.values) |v| {
+        try exprs.append(self.allocator, try self.lower_single(v));
+    }
+
+    const node = hir.TypeTerminal {
+        .set = try exprs.toOwnedSlice(self.allocator),
+    };
+
+    const out = try self.builder.add_node(.type_terminal, self.tree.get_span(nodeid), node);
+    return out;
+}
+
 
 
 fn lower_type_struct(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
