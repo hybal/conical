@@ -145,7 +145,7 @@ fn peek(self: *@This()) ?lex.Token {
 /// Returns error.EOF if it runs out of input unexpectedly.
 /// Returns other allocator errors.
 pub fn parse(self: *@This()) !Ast.Ast {
-    return try self.program();
+     return try self.program();
 }
 
 // ---- START TOP-LEVEL ----
@@ -156,7 +156,21 @@ fn program(self: *@This()) anyerror!Ast.Ast {
     var items = std.ArrayList(AstNodeId).empty;
     // ITEM*
     while (self.peek() != null and self.lexer.has_next()) {
-        const decl = try self.item();
+        var decl: AstNodeId = undefined;
+        if (self.item()) |it| {
+            decl = it;
+        } else |e| {
+            if (e == error.EOF) {
+                const err = errors.EOFError {
+                    .span = self.previous_token.span,
+                };
+                const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                const node = try self.builder.add_node(.poison, self.previous_token.span, Ast.Poison { .error_id = errid });
+                decl = node;
+            } else {
+                return e;
+            }
+        }
         try items.append(self.allocator, decl);
     }
     const prog = Ast.Program {
@@ -202,7 +216,7 @@ fn mod_statement(self: *@This()) !AstNodeId {
         const mod_node = Ast.ModStmt {
             .expression = expr,
         };
-        span.merge(.init(self.lexer.index, self.file));
+        span.merge(self.previous_token.span);
         const mod_nodeid = try self.builder.add_node(.mod_stmt, span, mod_node);
         return mod_nodeid;
     }
@@ -368,7 +382,6 @@ fn function_declaration(self: *@This()) !AstNodeId {
                 const param = Ast.FnParam {
                     .id = bind_id,
                     .is_generic = is_generic,
-                    .mod = modifier,
                     .ty = type_expr,
                 };
 
@@ -761,54 +774,78 @@ fn type_expression_unary(self: *@This()) !AstNodeId {
 fn type_expression_postfix(self: *@This()) !AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
 
-    const expr = try self.type_expression_grouping();
+    var expr = try self.type_expression_grouping();
+    while (self.is_next_one_of(&[_]lex.Tag{.open_paren, .dot})) {
+        if (self.next_if(.open_paren)) |_| {
+            var args: std.ArrayList(Ast.FnArg) = .empty;
+            while (!self.is_next(.close_paren)) {
+                var name: ?Ast.Ident = null;
+                var is_generic: bool = false;
 
-    if (self.next_if(.open_paren)) |_| {
-        var args: std.ArrayList(Ast.FnArg) = .empty;
-        while (!self.is_next(.close_paren)) {
-            var name: ?Ast.Ident = null;
-            var is_generic: bool = false;
-
-            if (self.next_if(.dot)) |_| {
-                if (self.next_if(.dollar)) |_| {
-                    is_generic = true;
+                if (self.next_if(.dot)) |_| {
+                    if (self.next_if(.dollar)) |_| {
+                        is_generic = true;
+                    }
+                    const id = try self.expect_ret(.ident);
+                    if (id == null) {
+                        const err = errors.ExpectedTokenError {
+                            .expected = .ident,
+                            .span = .init(self.previous_token.span.end, self.file)
+                        };
+                        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                        return errid;
+                    }
+                    name = .{ .span = .make_a(id.?.span) };
                 }
-                const id = try self.expect_ret(.ident);
-                if (id == null) {
+                const arg_expr = try self.expression();
+                if (!self.is_next(.comma) and !self.is_next(.close_paren)) {
                     const err = errors.ExpectedTokenError {
-                        .expected = .ident,
-                        .span = .init(self.previous_token.span.end, self.file)
+                        .expected = .comma,
+                        .span = .init(self.previous_token.span.end, self.file),
                     };
+                    span.merge(.init(self.lexer.index, self.file));
                     const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-                    return errid;
+                    _ = errid;
                 }
-                name = .{ .span = .make_a(id.?.span) };
-            }
-            const arg_expr = try self.expression();
-            if (!self.is_next(.comma) and !self.is_next(.close_paren)) {
-                const err = errors.ExpectedTokenError {
-                    .expected = .comma,
-                    .span = .init(self.previous_token.span.end, self.file),
+                const arg = Ast.FnArg {
+                    .id = name,
+                    .is_generic = is_generic,
+                    .val = arg_expr,
                 };
-                span.merge(.init(self.lexer.index, self.file));
-                const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-                _ = errid;
+                try args.append(self.allocator, arg);
             }
-            const arg = Ast.FnArg {
-                .id = name,
-                .is_generic = is_generic,
-                .val = arg_expr,
+            _ = try self.expect(.close_paren);
+            const node = Ast.FnCall {
+                .left = expr,
+                .params = try args.toOwnedSlice(self.allocator),
             };
-            try args.append(self.allocator, arg);
-        }
-        _ = try self.expect(.close_paren);
-        const node = Ast.FnCall {
-            .left = expr,
-            .params = try args.toOwnedSlice(self.allocator),
-        };
 
-        const nodeid = try self.builder.add_node(.fn_call, span, node);
-        return nodeid;
+            const nodeid = try self.builder.add_node(.fn_call, span, node);
+            expr = nodeid;
+        }
+        if (self.next_if(.dot)) |dot| {
+            if (!self.is_next(.ident) and !self.is_next(.int_literal) or self.is_next(.eof)) {
+                const err = errors.ExpectedTokensError {
+                    .expected = &[_]lex.Tag{.ident, .int_literal},
+                    .span = .init(dot.span.end, self.file),
+                };
+                _ = try self.next();
+                const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                const node = try self.builder.add_node(.poison, dot.span, Ast.Poison {.error_id = errid});
+                return node;
+            }
+
+            const n = try self.next();
+
+            const node = Ast.AccessOperator {
+                .left = expr,
+                .right = n,
+            };
+            span.merge(.init(self.lexer.index, self.file));
+            const nodeid = try self.builder.add_node(.access_operator, span, node);
+            expr = nodeid;
+
+        }
     }
     return expr;
 }
@@ -899,35 +936,86 @@ fn type_expression_primary(self: *@This()) !AstNodeId {
             const nodeid = try self.builder.add_node(.type_literal, span, node);
             return nodeid;
         } else {
-            const err = errors.ExpectedTokensError {
-                .expected = &[_]lex.Tag{.open_bracket, .ident},
+            const err = errors.ExpectedTokenError {
+                .expected = .ident,
                 .span = .init(self.previous_token.span.end, self.file)
             };
             _ = self.next() catch {};
+            while (!self.is_next_one_of(.{
+                .keyword_fn,
+                .keyword_let,
+                .keyword_match,
+                .keyword_for,
+                .keyword_loop,
+                .keyword_while,
+                .semicolon,
+                .eq,
+            })) {
+                _ = try self.next();
+            }
             const errid = try self.context.session.push(try err.get_error_type(self.allocator));
             return errid;
         }
     }
 
-    if (self.next_if(.keyword_Self)) |_| {
-        const node: Ast.TypeLiteral = .self;
+    if (self.is_next_one_of(&[_]lex.Tag{
+        .keyword_Self,
+        .keyword_type,
+        .underscore,
+        .keyword_anytype,
+        .keyword_anyint,
+        .keyword_anyfloat,
+    })) {
+        const tok = self.next() catch unreachable;
+        const node: Ast.TypeLiteral = switch(tok.tag) {
+            .keyword_Self => .self,
+            .keyword_type => .@"type",
+            .underscore => .discard,
+            .keyword_anytype => .@"anytype",
+            .keyword_anyint => .anyint,
+            .keyword_anyfloat => .anyfloat,
+            else => unreachable,
+        };
 
         span.merge(.init(self.lexer.index, self.file));
         const nodeid = try self.builder.add_node(.type_literal, span, node);
         return nodeid;
     }
 
-    if (self.next_if(.keyword_type)) |_| {
-        const node: Ast.TypeLiteral = .@"type";
-        span.merge(.init(self.lexer.index, self.file));
-        const nodeid = try self.builder.add_node(.type_literal, span, node);
-        return nodeid;
-    }
+    if (self.next_if(.keyword_fn)) |fn_tok| {
+        if (!try self.expect(.open_paren)) {
+            const err = errors.ExpectedTokenError {
+                .expected = .open_paren,
+                .span = .init(fn_tok.span.end, self.file),
+            };
 
-    if (self.next_if(.underscore)) |_| {
-        const node: Ast.TypeLiteral = .discard;
+            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+            _ = errid;
+        }
+        var params: std.ArrayList(AstNodeId) = .empty;
+        while (!self.is_next(.close_paren)) {
+            const expr = try self.type_expression();
+            if (!self.is_next(.comma) and !self.is_next(.close_paren)) {
+                const err = errors.ExpectedTokenError {
+                    .expected = .comma,
+                    .span = .init(self.previous_token.span.end, self.file),
+                };
+
+                const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                _ = errid;
+            }
+            _ = self.next_if(.comma);
+
+            try params.append(self.allocator, expr);
+        }
+        _ = try self.expect(.close_paren);
+        const ret_ty = if (self.next_if(.thin_arrow)) |_| try self.type_expression() else null;
+        const node = Ast.TypeFunction {
+            .params = try params.toOwnedSlice(self.allocator),
+            .ret_ty = ret_ty,
+        };
         span.merge(.init(self.lexer.index, self.file));
-        const nodeid = try self.builder.add_node(.type_literal, span, node);
+        const nodeid = try self.builder.add_node(.type_function, span, node);
         return nodeid;
     }
     return try self.expression_literal();
@@ -1092,12 +1180,34 @@ fn type_impl_sugar(self: *@This()) !AstNodeId {
 /// Parses an expression
 /// Corresponds to grammar rule `EXPRESSION`
 fn expression(self: *@This()) anyerror!AstNodeId {
+    var span: common.Span = .init(self.lexer.index, self.file);
+    const attribs = try self.try_parse_attributes();
     // KEYWORD_TYPE TYPE_EXPRESSION
     if (self.next_if(.keyword_type)) |_| {
-        return try self.type_expression();
+        const out = try self.type_expression();
+        if (attribs) |as| {
+            const node = Ast.AttributeList {
+                .attributes = as,
+                .value = out,
+            };
+            span.merge(.init(self.lexer.index, self.file));
+            const nodeid = try self.builder.add_node(.attribute_list, span, node);
+            return nodeid;
+        }
+        return out;
     }
     // | EXPRESSION
-    return try self.expression_return();
+    const out = try self.expression_return();
+    if (attribs) |as| {
+        const node = Ast.AttributeList {
+            .attributes = as,
+            .value = out,
+        };
+        span.merge(.init(self.lexer.index, self.file));
+        const nodeid = try self.builder.add_node(.attribute_list, span, node);
+        return nodeid;
+    }
+    return out;
 }
 
 fn expression_return(self: *@This()) !AstNodeId {
@@ -1695,6 +1805,22 @@ fn expression_primary(self: *@This()) !AstNodeId {
     if (self.is_next(.open_bracket)) {
         return try self.expression_block();
     }
+
+    if (self.is_next_one_of(.{ .keyword_break, .keyword_continue })) {
+        var span: common.Span = .init(self.lexer.index, self.file);
+        const tok = self.next() catch unreachable;
+        const loop_control = Ast.LoopControl {
+            .control = switch(tok.tag) {
+                .keyword_break => .@"break",
+                .keyword_continue => .@"continue",
+                else => unreachable,
+            },
+        };
+        span.merge(.init(self.lexer.index, self.file));
+        const out = try self.builder.add_node(.loop_control, span, loop_control);
+        return out;
+    }
+
     return try self.expression_literal();
 }
 
@@ -1728,6 +1854,7 @@ fn expression_lambda(self: *@This()) !AstNodeId {
             .ident = .{ .span = .make_a(ident.span) },
             .mod = null,
             .ty = null,
+            .is_generic = is_generic,
         };
         try params.append(self.allocator, param);
     } else {
@@ -1776,6 +1903,7 @@ fn expression_lambda(self: *@This()) !AstNodeId {
                 .ident = .{ .span = .make_a(id.?.span) },
                 .mod = bind_mod,
                 .ty = type_expr,
+                .is_generic = is_generic,
             };
 
             try params.append(self.allocator, param);
@@ -1831,6 +1959,15 @@ fn expression_literal(self: *@This()) anyerror!AstNodeId {
         return nodeid;
     }
 
+    if (self.next_if(.underscore)) |_| {
+        const node = Ast.Terminal {
+            .termtype = .discard,
+        };
+        span.merge(.init(self.lexer.index, self.file));
+        const nodeid = try self.builder.add_node(.terminal, span, node);
+        return nodeid;
+    }
+
     if (self.next_if(.dot)) |_| {
         const ident = try self.expect_ret(.ident);
         if (ident == null) {
@@ -1862,11 +1999,13 @@ fn expression_literal(self: *@This()) anyerror!AstNodeId {
 
     while (!self.is_next_one_of(.{
         .keyword_let,
-        .semicolon,
         .keyword_for,
         .keyword_while,
         .keyword_fn,
-        .eq})) {
+        .semicolon,
+        .eq,
+        .comma,
+        })) {
         _ = self.next() catch break;
     }
     const out = try self.builder.add_node(.poison, self.previous_token.span, Ast.Poison { .error_id = errid });
@@ -1972,7 +2111,7 @@ fn loop(self: *@This()) !AstNodeId {
     }
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.next_if(.keyword_loop)) |_| {
-        const block = try self.loop_block();
+        const block = try self.expression_block();
         const node = Ast.Loop {
             .block = block,
         };
@@ -1984,38 +2123,6 @@ fn loop(self: *@This()) !AstNodeId {
     return error.FatalError;
 }
 
-fn loop_block(self: *@This()) !AstNodeId {
-    var span: common.Span = .init(self.lexer.index, self.file);
-    if (!try self.expect(.open_bracket)) {
-        const err = errors.ExpectedTokenError {
-            .expected = .open_bracket,
-            .span = .init(self.previous_token.span.end, self.file),
-        };
-        const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-        _ = errid;
-    }
-    var stmts: std.ArrayList(AstNodeId) = .empty;
-    while (!self.is_next(.close_bracket)) {
-        if (self.is_next_one_of(.{ .keyword_break, .keyword_continue })) {
-            const tok = self.next() catch unreachable;
-            const cont: Ast.LoopControlType = if (tok.tag == .keyword_break) .@"break" else .@"continue";
-            const node = Ast.LoopControl {
-                .control = cont,
-            };
-
-            const nodeid = try self.builder.add_node(.loop_control, span, node);
-            try stmts.append(self.allocator, nodeid);
-        } else {
-            try stmts.append(self.allocator, try self.statement());
-        }
-    }
-    const node = Ast.Block {
-        .exprs = try stmts.toOwnedSlice(self.allocator),
-    };
-    span.merge(.init(self.lexer.index, self.file));
-    const nodeid = try self.builder.add_node(.block, span, node);
-    return nodeid;
-}
 
 fn while_loop(self: *@This()) !AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
@@ -2025,7 +2132,7 @@ fn while_loop(self: *@This()) !AstNodeId {
     }
 
     const cond = try self.expression();
-    const block = try self.loop_block();
+    const block = try self.expression_block();
 
     const node = Ast.WhileLoop {
         .block = block,
@@ -2065,7 +2172,7 @@ fn for_loop(self: *@This()) !AstNodeId {
 
     const expr = try self.expression();
 
-    const block = try self.loop_block();
+    const block = try self.expression_block();
 
     const node = Ast.ForLoop {
         .expr = expr,

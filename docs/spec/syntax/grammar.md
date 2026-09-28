@@ -94,6 +94,9 @@ KEYWORD_MACRO       ::= 'macro'
 KEYWORD_PURE        ::= 'pure'
 KEYWORD_TRUE        ::= 'true'
 KEYWORD_FALSE       ::= 'false'
+KEYWORD_ANYTYPE     ::= 'anytype'
+KEYWORD_ANYINT      ::= 'anyint'
+KEYWORD_ANYFLOAT    ::= 'anyfloat'
 ```
 
 
@@ -247,6 +250,9 @@ TYPE_EXPRESSION_LABEL            ::= IDENTIFIER ':' TYPE_EXPRESSION_GROUPING
 TYPE_EXPRESSION_PRIMARY          ::= EXPRESSION_LITERAL
                                    | KEYWORD_SELF 
                                    | KEYWORD_TYPE
+                                   | KEYWORD_ANYTYPE
+                                   | KEYWORD_ANYINT
+                                   | KEYWORD_ANYFLOAT
                                    | KEYWORD_REL TYPE_EXPRESSION
                                    | '_'
 

@@ -13,6 +13,7 @@ pub const OverloadOp = enum {
     bitor,
     bitand,
     bitxor,
+    bitnot,
     lognot,
     logand,
     logor,
@@ -69,7 +70,8 @@ pub const Intrinsic = enum {
     /// Floating point division
     div_f,
     import,
-
+    extern_ref,
+    export_ref,
 
 
 
@@ -87,6 +89,7 @@ pub const OPERATOR_OVERLOAD_MAP = [_]struct {OverloadOp, []const u8} {
     .{ .bitor,           "__operator_bitwise_or"          },
     .{ .bitand,          "__operator_bitwise_and"         },
     .{ .bitxor,          "__operator_bitwise_xor"         },
+    .{ .bitnot,          "__operator_bitwise_not"         },
     .{ .lognot,          "__operator_logical_not"         },
     .{ .logand,          "__operator_logical_and"         },
     .{ .logor,           "__operator_logical_or"         },
@@ -107,7 +110,7 @@ pub const OPERATOR_OVERLOAD_MAP = [_]struct {OverloadOp, []const u8} {
 };
 
 
-pub const INTRINSIC_MAP = [_]struct {Intrinsic, []const u8} {
+pub const INTRINSIC_MAP = [_]struct {[]const u8, Intrinsic} {
 
 
 };

@@ -255,10 +255,11 @@ pub const ErrorStore = struct {
     }
 
     fn get_caret_line(span: common.Span, line_start: usize, adjustment: usize, allocator: std.mem.Allocator) ![]const u8 {
-        const end_adj = span.end - line_start;
+        //const end_adj = span.end - line_start;
+        const start_adj = span.start -| line_start;
         var line: std.ArrayList(u8) = .empty;
-        try line.appendNTimes(allocator, ' ', end_adj - 1 + adjustment);
-        try line.append(allocator, '^');
+        try line.appendNTimes(allocator, ' ', start_adj + adjustment);
+        try line.appendNTimes(allocator, '^', span.end - span.start);
         return try line.toOwnedSlice(allocator);
     }
     
@@ -267,13 +268,13 @@ pub const ErrorStore = struct {
 fn strip(in: []const u8) struct {usize, usize} {
     var start: usize = 0;
     var c = in[start];
-    while (std.ascii.isWhitespace(c)) {
+    while (std.ascii.isWhitespace(c) and start + 1 < in.len) {
         start += 1;
         c = in[start];
     }
     var end = in.len - 1;
     c = in[end];
-    while (std.ascii.isWhitespace(c)) {
+    while (std.ascii.isWhitespace(c) and end -| 1 > 0) {
         end -= 1;
         c = in[end];
     }
@@ -298,9 +299,8 @@ pub const ErrorType = struct {
 
 pub const LEXER_ERROR_RANGE = .{ 0x0000, 0x0010 };
 pub const PARSE_ERROR_RANGE = .{ 0x0100, 0x0199 }; 
-pub const SYMBOL_RES_ERROR_RANGE = .{ 0x0200, 0x0299 };
+pub const SEMANTIC_ERROR_RANGE = .{ 0x0200, 0x0299 };
 pub const TYPE_INFER_ERROR_RANGE = .{ 0x0300, 0x0699 };
-pub const GENERAL_SEMA_ERROR_RANGE = .{ 0x0700, 0x0799 };
 
 
 pub const ErrorCode = u16;

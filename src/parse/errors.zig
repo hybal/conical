@@ -7,7 +7,6 @@ const fmt = std.fmt.allocPrint;
 
 const ParseErrorKind = enum(u16) {
     unexpected_token = diag.PARSE_ERROR_RANGE.@"0",
-    expected_declaration,
     unexpected_declaration,
     expected_expression,
     unexpected_expression,
@@ -29,6 +28,33 @@ comptime {
     }
 }
 
+pub const EOFError = struct {
+    span: common.Span,
+    pub fn to_diagnostic(self: *const @This(), allocator: std.mem.Allocator) !diag.Diagnostic {
+        var builder = diag.DiagnosticBuilder.init(allocator);
+        _ = builder
+            .code(@intFromEnum(ParseErrorKind.eof))
+            .severity(.Error)
+            .span(self.span)
+            .message("unexpected eof");
+        return try builder.build();
+    }
+
+    pub fn get_error_type(self: *const @This(), allocator: std.mem.Allocator) !diag.ErrorType {
+        const vtable = struct {
+            pub fn to_diagnostic(_self: *const anyopaque, _allocator: std.mem.Allocator) !diag.Diagnostic {
+                return EOFError.to_diagnostic(@alignCast(@ptrCast(_self)), _allocator);
+            }
+        };
+
+        return diag.ErrorType {
+
+            .ptr = try common.createWith(allocator, self.*),
+            .vtable = .{ .to_diagnostic = &vtable.to_diagnostic},
+        };
+    }
+};
+
 
 pub const UnexpectedTokenError = struct {
     found: lex.Token,
@@ -40,7 +66,7 @@ pub const UnexpectedTokenError = struct {
             .code(@intFromEnum(ParseErrorKind.unexpected_token))
             .severity(.Error)
             .span(self.found.span)
-            .message("Unexpected token");
+            .message("unexpected token");
         if (self.notes) |notes| {
             for (notes) |note| {
                 _ = try builder.add_note(note);
@@ -74,7 +100,7 @@ pub const ExpectedTokensError = struct {
     pub fn to_diagnostic(self: *const @This(), allocator: std.mem.Allocator) !diag.Diagnostic {
         var builder = diag.DiagnosticBuilder.init(allocator);
         var msg: std.ArrayList(u8) = .empty;
-        try msg.appendSlice(allocator, "Expected one of: [ ");
+        try msg.appendSlice(allocator, "expected one of: [ ");
         for (self.expected, 0..) |tag, i| {
             try msg.appendSlice(allocator, tag.to_string());
             if (i != self.expected.len - 1) {
@@ -114,41 +140,6 @@ pub const ExpectedTokensError = struct {
 
 };
 
-pub const ExpectedDeclarationError = struct {
-    ty: enum {
-        expected_module,
-    },
-    span: common.Span,
-
-    pub fn to_diagnostic(self: *const @This(), allocator: std.mem.Allocator) !diag.Diagnostic {
-        var builder = diag.DiagnosticBuilder.init(allocator);
-
-        const msg = switch (self.ty) {
-            .expected_module => "Expected module declaration",
-        };
-
-        _ = builder
-            .code(@intFromEnum(ParseErrorKind.expected_declaration))
-            .severity(.Error)
-            .span(self.span)
-            .message(msg);
-        return try builder.build();
-    }
-
-    pub fn get_error_type(self: *const @This(), allocator: std.mem.Allocator) !diag.ErrorType {
-        const vtable = struct {
-            pub fn to_diagnostic(_self: *const anyopaque, _allocator: std.mem.Allocator) !diag.Diagnostic {
-                return ExpectedDeclarationError.to_diagnostic(@alignCast(@ptrCast(_self)), _allocator);
-            }
-        };
-
-        return diag.ErrorType {
-
-            .ptr = try common.createWith(allocator, self.*),
-            .vtable = .{ .to_diagnostic = &vtable.to_diagnostic},
-        };
-    }
-};
 
 pub const UnexpectedDeclarationError = struct {
     span: common.Span,
@@ -284,22 +275,32 @@ pub const ExpectedExpressionError = struct {
 };
 
 
-pub const MalformedDeclarationError = struct {
+pub const UnmatchedDelimeterError = struct {
     span: common.Span,
-    ty: MalformedDeclarationErrorType,
+    expected: lex.Tag,
 
     pub fn to_diagnostic(self: *const @This(), allocator: std.mem.Allocator) !diag.Diagnostic {
-        const d = switch (self.ty) {
-            .function => |fnc| try fnc.to_diagnostic(allocator),
-        };
-        return d;
-    }
+        var builder = diag.DiagnosticBuilder.init(allocator);
+        const msg = try fmt(allocator, "unmatched delimeter, expected `{s}`", self.expected.to_string());
 
+        _ = try builder
+            .code(@intFromEnum(ParseErrorKind.unmatched_delimeter))
+            .severity(.Error)
+            .span(self.span)
+            .message(msg)
+            .add_label(diag.Label {
+                .message = "started here",
+                .span = self.span,
+                .style = .primary,
+            });
+
+        return try builder.build();
+    }
 
     pub fn get_error_type(self: *const @This(), allocator: std.mem.Allocator) !diag.ErrorType {
         const vtable = struct {
             pub fn to_diagnostic(_self: *const anyopaque, _allocator: std.mem.Allocator) !diag.Diagnostic {
-                return @This().to_diagnostic(@alignCast(@ptrCast(_self)), _allocator);
+                return UnmatchedDelimeterError.to_diagnostic(@alignCast(@ptrCast(_self)), _allocator);
             }
         };
 
@@ -311,20 +312,4 @@ pub const MalformedDeclarationError = struct {
     }
 
 
-};
-
-pub const MalformedDeclarationErrorType = union(enum) {
-    function: MalformedFunctionDeclaration,
-};
-
-pub const MalformedFunctionDeclaration = struct {
-    pub fn to_diagnostic(self: *const @This(), allocator: std.mem.Allocator) !diag.Diagnostic {
-        _ = self;
-        var builder = diag.DiagnosticBuilder.init(allocator);
-        return builder
-            .code(@intFromEnum(ParseErrorKind.malformed_declaration))
-            .severity(.Error)
-            .message("cannot mix inline and postfix function styles")
-            .build();
-    }
 };

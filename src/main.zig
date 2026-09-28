@@ -3,7 +3,7 @@ const diag = @import("diagnostics");
 const common = @import("common");
 const lex = @import("lex");
 const parse = @import("parse");
-//const hir = @import("hir");
+const hir = @import("hir");
 //const tir = @import("tir");
 //const sets = @import("types").set;
 //const mir = @import("mir");
@@ -36,9 +36,11 @@ pub fn main(init: std.process.Init) !u8 {
     const ast = parser.parse() catch |e| {
         return e;
     };
-    _ = ast;
-    //var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
-    //_ = try hir_ctx.lower();
+    std.debug.print("{f}\n", .{ast.printer(&ctx, buffer)});
+    
+    var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
+    const hir_tree = try hir_ctx.lower();
+    std.debug.print("{f}\n", .{hir_tree.printer(&ctx, buffer)});
     const stderr = std.debug.lockStderr(buff);
     try ctx.session.emit(&ctx, init.io, &stderr.file_writer.interface);
     std.debug.unlockStderr();

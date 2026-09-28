@@ -1,0 +1,7 @@
+mod type enum {
+
+};
+
+
+
+let ref = \$T => type ptr with impl {};

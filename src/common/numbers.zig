@@ -7,6 +7,7 @@ const int = std.math.big.int;
 
 pub const Int = std.math.big.int.Managed;
 
+
 const PRECISION = 148;
 const MAX_MANTISSA = std.math.maxInt(i493);
 const MIN_MANTISSA = std.math.minInt(i493);
@@ -214,7 +215,7 @@ pub const Float = packed struct {
     }
 
 
-    pub fn to_string(_self: @This(), allocator: std.mem.Allocator) ![]u8 {
+    pub fn format(_self: @This(), w: *std.Io.Writer) !void {
         const self = _self.normalize();
         const absv = if (self.mantissa < 0) -self.mantissa else self.mantissa;
 
@@ -234,9 +235,9 @@ pub const Float = packed struct {
 
         const adjusted_exp = self.exp + (PRECISION - 1);
         if (self.mantissa < 0) {
-            return std.fmt.allocPrint(allocator, "-{}.{}e{}", .{ most_sig, remainder, adjusted_exp});
+            try w.print("-{}.{}e{}", .{ most_sig, remainder, adjusted_exp});
         } else {
-            return std.fmt.allocPrint(allocator, "{}.{}e{}", .{ most_sig, remainder, adjusted_exp });
+            try w.print("{}.{}e{}", .{ most_sig, remainder, adjusted_exp });
         }
     }
 };

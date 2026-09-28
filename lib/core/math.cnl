@@ -10,7 +10,10 @@ mod type enum {
     LN2: LN2,
     SQRT2: SQRT2,
     cos: cos,
+    abs: abs,
 };
+
+let meta = import "core/meta";
 
 /// Archimedes' constant (π)
 /// OEIS number: A000796
@@ -48,12 +51,24 @@ let LN2 = 0.69314718055994530941723212145817656807550013436025525412068000949339
 /// Verified to 99 digits as of 2026
 let SQRT2 = 1.414213562373095048801688724209698078569671875376948073176679737990732478462107038850387534327641572735013846230912297024924836055850737212644121497099935831413;
 
+let ops = import "core/operator.cnl";
+let int = import "core/ints.cnl";
+
+fn abs(
+    $T: T <= (ops.NegI | 0),
+    value: T,
+) T | meta.retType(T.__operator_negate) => {
+    match value {
+        _..0 => -value,
+        _ => value,
+    }
+}
 
 fn cos(
-    $T: T <= ArithFloatI, 
+    $T: T <= ops.ArithFloatI, 
     theta: T,
-    tolerance: comptime_float := 0.0000000001,
-    ) T => {
+    tolerance: anyfloat := 0.0000000001,
+) T => {
     let mut x: T = theta;
     while x > PI {
         x = x - TAU;
@@ -65,8 +80,7 @@ fn cos(
 
     let term: T = 0;
     let sign: 1 | -1 = 1;
-    let power: u32 = 0;
-
+    let power: int.u32 = 0;
     while abs(term) > tolerance {
         result = result + ( sign * term );
 

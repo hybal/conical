@@ -120,6 +120,9 @@ pub const Tag = enum {
     keyword_pure,       //KEYWORD_PURE
     keyword_true,       //KEYWORD_TRUE
     keyword_false,      //KEYWORD_FALSE
+    keyword_anytype,    //KEYWORD_ANYTYPE
+    keyword_anyint,     //KEYWORD_ANYINT
+    keyword_anyfloat,   //KEYWORD_ANYFLOAT
 
     pub fn to_string(self: *const @This()) []const u8 {
         return switch (self.*) {
@@ -235,6 +238,9 @@ pub const Tag = enum {
             .keyword_pure       => "pure",
             .keyword_true       => "true",
             .keyword_false      => "false",
+            .keyword_anytype    => "anytype",
+            .keyword_anyint     => "anyint",
+            .keyword_anyfloat   => "anyfloat",
 
         };
     }
@@ -285,6 +291,9 @@ pub const keywords = std.StaticStringMap(Tag).initComptime(.{
     .{ "pure",     .keyword_pure     },
     .{ "true",     .keyword_true     },
     .{ "false",    .keyword_false    },
+    .{ "anytype",  .keyword_anytype  },
+    .{ "anyint",   .keyword_anyint   },
+    .{ "anyfloat", .keyword_anyfloat },
 });
 
 //a token consists of a span (the location in the source code the token is located)
@@ -520,6 +529,15 @@ pub const Lexer = struct {
                 }
                 is_float = true;
                 continue;
+            }
+            if (next_digit == 'e' or next_digit == 'E') {
+                is_float = true;
+                _ = self.next();
+                if (self.is_next('-') or self.is_next('+')) _ = self.next();
+                if (self.parse_int(self.next().?) != .int_literal) {
+                    tag = .invalid;
+                }
+                break;
             }
             if (!is_base(next_digit, base)) {
                 break;

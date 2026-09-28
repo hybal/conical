@@ -1,0 +1,9 @@
+let core = import "core/mod.cnl";
+
+mod type enum {
+    unit: @typeof{.{}},
+} | core.int;
+
+
+
+
