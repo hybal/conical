@@ -478,10 +478,10 @@ fn type_expression(self: *@This()) anyerror!AstNodeId {
 fn type_expression_metadata(self: *@This()) !AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
     // TYPE_EXPRESSION_STRICT_INCLUSION
-    var left = try self.type_expression_prefix();
+    var left = try self.type_expression_default();
     // ( KEYWORD_WITH TYPE_EXPRESSION_STRICT_INCLUSION )*
     while ( self.next_if(.keyword_with )) |_| {
-        const right = try self.type_expression_prefix();
+        const right = try self.type_expression_default();
         const node = Ast.TypeMetadata {
             .left = left,
             .right = right,
@@ -493,21 +493,6 @@ fn type_expression_metadata(self: *@This()) !AstNodeId {
         left = nodeid;
     }
     return left;
-}
-
-fn type_expression_prefix(self: *@This()) !AstNodeId {
-    var span: common.Span = .init(self.lexer.index, self.file);
-    if (self.next_if(.keyword_rel)) |_| {
-        span.merge(.init(self.lexer.index, self.file));
-        const expr = try self.type_expression();
-        const node: Ast.TypePrefix = .{
-            .kind = .relevant,
-            .expr = expr,
-        };
-        const nodeid = try self.builder.add_node(.type_prefix, span, node);
-        return nodeid;
-    }
-    return try self.type_expression_default();
 }
 
 fn type_expression_default(self: *@This()) !AstNodeId {
@@ -924,7 +909,7 @@ fn type_expression_label(self: *@This()) !AstNodeId {
 /// Parses all primary expressions
 /// Corresponds to grammar rule `TYPE_EXPRESSION_PRIMARY`
 /// Note that this and TYPE_EXPRESSION_LITERAL are technically at the same precedence level
-///  they are just seperated to make things like ranges more exact.
+///  they are just seperated to make things like ranges easier
 fn type_expression_primary(self: *@This()) !AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
     if (self.next_if(.dot)) |_| {
@@ -1014,7 +999,7 @@ fn type_expression_primary(self: *@This()) !AstNodeId {
             const errid = try self.context.session.push(try err.get_error_type(self.allocator));
             _ = errid;
         }
-        var params: std.ArrayList(AstNodeId) = .empty;
+        var params: std.ArrayList(Ast.TypeFnParam) = .empty;
         while (!self.is_next(.close_paren)) {
             const expr = try self.type_expression();
             if (!self.is_next(.comma) and !self.is_next(.close_paren)) {
@@ -1028,7 +1013,7 @@ fn type_expression_primary(self: *@This()) !AstNodeId {
             }
             _ = self.next_if(.comma);
 
-            try params.append(self.allocator, expr);
+            try params.append(self.allocator, .{ .@"type" = expr });
         }
         _ = try self.expect(.close_paren);
         const ret_ty = if (self.next_if(.thin_arrow)) |_| try self.type_expression() else null;
@@ -1719,6 +1704,31 @@ fn expression_sequence(self: *@This()) !AstNodeId {
 
 fn expression_initializer(self: *@This()) !AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
+    if (self.next_if(.open_square)) |_| {
+        var exprs: std.ArrayList(AstNodeId) = .empty;
+        while (!self.is_next(.close_square)) {
+            try exprs.append(self.allocator, try self.expression());
+            if (!self.is_next(.comma) and !self.is_next(.close_square)) {
+                const err = errors.ExpectedTokenError {
+                    .expected = .comma,
+                    .span = .init(self.previous_token.span.end, self.file),
+                };
+                const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                _ = errid;
+            }
+            _ = self.next_if(.comma);
+        }
+        _ = try self.expect(.close_square);
+
+        const node = Ast.ArrayLiteral {
+            .values = try exprs.toOwnedSlice(self.allocator),
+        };
+
+        span.merge(.init(self.lexer.index, self.file));
+        const nodeid = try self.builder.add_node(.array_literal, span, node);
+        return nodeid;
+    }
+
     if (self.next_if(.dot)) |_| {
         if (self.next_if(.ident)) |id| {
             const node = Ast.Terminal {
@@ -1963,7 +1973,7 @@ fn expression_literal(self: *@This()) anyerror!AstNodeId {
     if (self.is_next_one_of(.{
         .int_literal,
         .string_literal,
-        .raw_string_literal, //NOTE: Should be removed from the lexer
+        .raw_string_literal, 
         .float_literal,
         .char_literal,
         .keyword_true,
@@ -2042,23 +2052,43 @@ fn expression_literal(self: *@This()) anyerror!AstNodeId {
 //TODO: This should be changed to a precedence based approach instead of dispatch
 fn statement(self: *@This()) anyerror!AstNodeId {
     var span: common.Span = .init(self.lexer.index, self.file);
+    const attributes = try self.try_parse_attributes();
     if (self.is_next_one_of(.{ 
         .keyword_loop,
         .keyword_while,
         .keyword_for,
     })) {
-        return try self.loop();
+        const out = try self.loop();
+        if (attributes) |attribs| {
+            const att = Ast.AttributeList {
+                .attributes = attribs,
+                .value = out,
+            };
+            span.merge(.init(self.lexer.index, self.file));
+            return try self.builder.add_node(.attribute_list, span, att);
+        }
+        return out;
     }
 
     if (self.is_next_one_of(.{
         .keyword_let,
         .keyword_fn,
     })) {
-        switch(self.peek().?.tag) {
-            .keyword_let => return try self.let_binding(),
-            .keyword_fn => return try self.function_declaration(),
+        const out = switch(self.peek().?.tag) {
+            .keyword_let => try self.let_binding(),
+            .keyword_fn => try self.function_declaration(),
             else => unreachable,
+        };
+        if (attributes) |attribs| {
+            const att = Ast.AttributeList {
+                .attributes = attribs,
+                .value = out,
+            };
+            span.merge(.init(self.lexer.index, self.file));
+            return try self.builder.add_node(.attribute_list, span, att);
         }
+        return out;
+
     }
 
     if (self.is_next(.keyword_return)) {
@@ -2071,6 +2101,14 @@ fn statement(self: *@This()) anyerror!AstNodeId {
             const errid = try self.context.session.push(try err.get_error_type(self.allocator));
             _ = errid;
         }
+        if (attributes) |attribs| {
+            const att = Ast.AttributeList {
+                .attributes = attribs,
+                .value = expr,
+            };
+            span.merge(.init(self.lexer.index, self.file));
+            return try self.builder.add_node(.attribute_list, span, att);
+        }
         return expr;
     }
 
@@ -2082,9 +2120,17 @@ fn statement(self: *@This()) anyerror!AstNodeId {
         };
         span.merge(.init(self.lexer.index, self.file));
         const nodeid = try self.builder.add_node(.terminated, span, node);
+        if (attributes) |attribs| {
+            const att = Ast.AttributeList {
+                .attributes = attribs,
+                .value = nodeid,
+            };
+            span.merge(.init(self.lexer.index, self.file));
+            return try self.builder.add_node(.attribute_list, span, att);
+        }
         return nodeid;
     }
-
+    //assignment
     if (self.is_next_one_of(.{
         .eq,
         .pluseq,
@@ -2118,6 +2164,15 @@ fn statement(self: *@This()) anyerror!AstNodeId {
         };
         span.merge(.init(self.lexer.index, self.file));
         const nodeid = try self.builder.add_node(.assignment, span, node);
+
+        if (attributes) |attribs| {
+            const att = Ast.AttributeList {
+                .attributes = attribs,
+                .value = nodeid,
+            };
+            span.merge(.init(self.lexer.index, self.file));
+            return try self.builder.add_node(.attribute_list, span, att);
+        }
         return nodeid;
     }
     return left;
@@ -2232,27 +2287,33 @@ fn try_parse_attributes(self: *@This()) !?[]Ast.Attribute {
             return null;
         }
         var args: std.ArrayList(Ast.AstNodeId) = .empty;
-        if (self.next_if(.open_paren)) |_| {
-            while (!self.is_next(.close_paren)) {
-                const expr = try self.expression();
-                if (!self.is_next(.comma) and !self.is_next(.close_paren)) {
-                    const err = errors.ExpectedTokenError {
-                        .expected = .comma,
-                        .span = .init(self.previous_token.span.end, self.file),
-                    };
-
-                    const errid = try self.context.session.push(try err.get_error_type(self.allocator));
-                    _ = errid;
-                }
-                _ = self.next_if(.comma);
-
-                try args.append(self.allocator, expr);
-            }
-            _ = try self.expect(.close_paren);
+        if (!(try self.expect(.open_paren))) {
+            const err = errors.ExpectedTokenError {
+                .expected = .open_paren,
+                .span = self.previous_token.span,
+            };
+            const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+            _ = errid;
         }
+        while (!self.is_next(.close_paren)) {
+            const expr = try self.expression();
+            if (!self.is_next(.comma) and !self.is_next(.close_paren)) {
+                const err = errors.ExpectedTokenError {
+                    .expected = .comma,
+                    .span = .init(self.previous_token.span.end, self.file),
+                };
+
+                const errid = try self.context.session.push(try err.get_error_type(self.allocator));
+                _ = errid;
+            }
+            _ = self.next_if(.comma);
+
+            try args.append(self.allocator, expr);
+        }
+        _ = try self.expect(.close_paren);
 
         const attrib = Ast.Attribute {
-            .args = if (args.items.len == 0) null else try args.toOwnedSlice(self.allocator),
+            .args = try args.toOwnedSlice(self.allocator),
             .id = .{ .span = .make_a(id.?.span) },
         };
 
@@ -2260,5 +2321,5 @@ fn try_parse_attributes(self: *@This()) !?[]Ast.Attribute {
     }
 
 
-    return if (attribs.items.len == 0) null else try attribs.toOwnedSlice(self.allocator);
+    return try attribs.toOwnedSlice(self.allocator);
 }

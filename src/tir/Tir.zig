@@ -1,5 +1,273 @@
 const std = @import("std");
 const common = @import("common");
 const hir = @import("hir");
+const diag = @import("diagnostics");
 
 
+
+
+pub const InstrKind = enum {
+    ///(errorid): represents an incorrect portion of the program
+    poison,
+    ///(constantid): reference to a constant in the constant array
+    constant,
+    ///(compoundid): reference to a compound initializer, also constructs it
+    compound,
+    ///(): creates a new memory "slot" for data
+    slot,
+    ///(instrid): loads data from a slot
+    load,
+    ///(instrid): stores data to a slot
+    store,
+    ///(instrid): the reference operator, unresolved
+    ref,
+    ///(instrid, instrid): the add _operator_, it is **not** addition. Same with the rest of the arithmetic/bitwise operators.
+    add,
+    ///(instrid, instrid): the subtraction operator 
+    sub,
+    ///(instrid, instrid): the multiplication operator 
+    mult,
+    ///(instrid, instrid): the division operator
+    div,
+    ///(instrid, instrid): the remainder/modulo operator
+    rem,
+    ///(instrid, instrid): the less-then operator
+    lt,
+    ///(instrid, instrid): the greater-then operator
+    gt,
+    ///(instrid, instrid): the less-then-equal operator
+    lteq,
+    ///(instrid, instrid): the greater-then-equal operator
+    gteq,
+    ///(instrid, instrid): the equality operator
+    eq,
+    ///(instrid, instrid): the inequality operator
+    neq,
+    ///(instrid, instrid): the left-shift operator
+    lshift,
+    ///(instrid, instrid): the right-shift operator
+    rshift,
+    ///(instrid, instrid): the bitwise-or operator
+    bitor,
+    ///(instrid, instrid): the bitwise-and operator
+    bitand,
+    ///(instrid, instrid): the bitwise-xor operator
+    bitxor,
+    ///(instrid, instrid): the logical or/disjunction between two boolean values (has a default operation)
+    logor,
+    ///(instrid, instrid): the logical and/conjunction between two boolean values (also has a default operation)
+    logand,
+    discard,
+    ///(instrid, instrid): the set union operation
+    @"union",
+    ///(instrid, instrid): the cartesian product operation
+    product,
+    ///(instrid, instrid): the intersection operation
+    intersection,
+    ///(instrid, instrid): the difference operation
+    difference,
+    ///(instrid, instrid): the associative operation
+    associative,
+    ///(instrid, instrid): set membership check
+    membership,
+    ///(internid, instrid): set-label operation
+    label,
+    ///(instrid, instrid): subset-or-equal check
+    subset,
+    ///(instrid, instrid): strict subset check
+    strict_subset,
+    ///(instrid, instrid): superset-or-equal check
+    superset,
+    ///(instrid, instrid): strict superset check
+    strict_superset,
+    ///(instrid, instrid): set equality check
+    set_equal,
+    ///(), create a new type variable, may be removed
+    type_var,
+    ///(instrid, instrid): casts a value to a new type, mostly used for match expressions
+    cast,
+    ///(instrid, instrid | internid): field access operation, either with a identifier or a constant integer
+    access,
+    ///(instrid, argid): a function call, argid is a reference to an arguments array
+    call,
+    ///(instrid, instrid): 
+    match,
+    ///(blockid): an unconditional jump
+    jump,
+    ///(blockid, instrid): a conditional jump, jumps if arg2 is true
+    branch,
+    ///(blockid, instrid): a conditional jump, jumps if arg2 is false
+    nbranch,
+    ///(?instrid): yields control back to the previous block, with an optional value
+    yield,
+};
+
+pub const InstrArg = packed union {
+    instr: InstrId,
+    arg: ArgId,
+    id: common.intern.InternId,
+    block: BlockId,
+    constant: ConstantId,
+    compound: CompoundId,
+    err: diag.ErrorId,
+};
+
+pub const Instr = struct {
+    kind: InstrKind,
+    args: [3]?InstrArg,
+};
+
+pub const InstrId = usize;
+
+pub const InstrSpan = struct {
+    start: InstrId,
+    end: InstrId,
+};
+
+pub const Block = struct {
+    instrs: InstrSpan,
+    arguments: []BlockArg,
+};
+
+pub const BlockId = usize;
+pub const ArgId = usize;
+pub const ConstantId = usize;
+pub const CompoundId = usize;
+
+pub const BlockArg = struct {
+    name: common.intern.InternId,
+};
+
+pub const NamedValue = struct {
+    id: ?common.intern.InternId,
+    value: InstrId,
+};
+pub const ArgList = struct {
+    args: []NamedValue,
+};
+
+pub const Constant = union(enum) {
+    int: common.numbers.Int,
+    float: common.numbers.Float,
+    @"bool": bool,
+    symbol: common.intern.InternId,
+    string: common.intern.InternId,
+    discard,
+};
+
+pub const Compound = struct {
+    values: []NamedValue,
+    is_array: bool,
+    explicit_type: ?InstrId,
+};
+
+pub const Function = struct {
+    id: ?common.intern.InternId,
+    params: []InstrId,
+    ret: InstrId,
+    block: BlockId,
+};
+
+pub const FunctionId = usize;
+
+
+pub const Tir = struct {
+    instrs: []Instr,
+    args: []ArgList,
+    constants: []Constant,
+    compounds: []Compound,
+    blocks: []Block,
+    functions: []Function,
+    mod_expr: ?InstrId,
+    span_table: std.AutoHashMap(InstrId, common.Span),
+};
+
+pub const TirBuilder = struct {
+    allocator: std.mem.Allocator,
+    context: *common.Context,
+    source: []const u8,
+    instrs: std.ArrayList(Instr),
+    args: std.ArrayList(ArgList),
+    constants: std.ArrayList(Constant),
+    compounds: std.ArrayList(Compound),
+    blocks: std.ArrayList(Block),
+    functions: std.ArrayList(Function),
+    mod_expr: ?InstrId,
+    span_table: std.AutoHashMap(InstrId, common.Span),
+    symbol_table: std.AutoHashMap(hir.hir.SymbolId, InstrId),
+
+    pub fn init(allocator: std.mem.Allocator, context: *common.Context, source: []const u8) @This() {
+        return .{
+            .allocator = allocator,
+            .context = context,
+            .source = source,
+            .instrs = .empty,
+            .args = .empty,
+            .constants = .empty,
+            .compounds = .empty,
+            .blocks = .empty,
+            .functions = .empty,
+            .mod_expr = null,
+            .span_table = .init(allocator),
+            .symbol_table = .init(allocator),
+        };
+    }
+
+    pub fn add_instr(self: *@This(), instr: Instr, span: common.Span) !InstrId {
+        const id = self.instrs.items.len;
+        try self.instrs.append(self.allocator, instr);
+        try self.span_table.put(id, span);
+        return id;
+    }
+
+    pub fn add_arglist(self: *@This(), arglist: ArgList, span: common.Span) !ArgId {
+        const id = self.args.items.len;
+        try self.args.append(self.allocator, arglist);
+        try self.span_table.put(id, span);
+        return id;
+    }
+
+    pub fn add_constant(self: *@This(), constant: Constant, span: common.Span) !ConstantId {
+        const id = self.constants.items.len;
+        try self.constants.append(self.allocator, constant);
+        try self.span_table.put(id, span);
+        return id;
+    }
+
+    pub fn add_compound(self: *@This(), compound: Compound, span: common.Span) !CompoundId {
+        const id = self.compounds.items.len;
+        try self.compounds.append(self.allocator, compound);
+        try self.span_table.put(id, span);
+        return id;
+    }
+
+    pub fn add_block(self: *@This(), block: Block, span: common.Span) !BlockId {
+        const id = self.blocks.items.len;
+        try self.blocks.append(self.allocator, block);
+        try self.span_table.put(id, span);
+        return id;
+    }
+
+    pub fn add_function(self: *@This(), func: Function, span: common.Span) !FunctionId {
+        const id = self.functions.items.len;
+        try self.functions.append(self.allocator, func);
+        try self.span_table.put(id, span);
+        return id;
+    }
+
+    pub fn build(self: *@This()) !Tir {
+        const out = Tir {
+            .args = try self.args.toOwnedSlice(self.allocator),
+            .blocks = try self.blocks.toOwnedSlice(self.allocator),
+            .compounds = try self.compounds.toOwnedSlice(self.allocator),
+            .constants = try self.constants.toOwnedSlice(self.allocator),
+            .functions = try self.functions.toOwnedSlice(self.allocator),
+            .instrs = try self.instrs.toOwnedSlice(self.allocator),
+            .mod_expr = self.mod_expr,
+            .span_table = self.span_table,
+        };
+
+        return out;
+    }
+
+};

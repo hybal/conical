@@ -70,6 +70,19 @@ pub const IndexOp = struct {
     }
 };
 
+pub const ArrayLiteral = struct {
+    values: []AstNodeId,
+
+    pub fn format(self: *const @This(), tree: *AstPrinter, w: *std.Io.Writer) !void {
+        _ = try w.write("[");
+        for (self.values, 0..) |v, i| {
+            try tree.format_node(v, w);
+            if (i < self.values.len -| 1) _ = try w.write(", ");
+        }
+        _ = try w.write("]");
+    }
+};
+
 pub const Unwrap = struct {
     expr: AstNodeId,
 
@@ -484,8 +497,31 @@ pub const TypeLiteral = union(enum) {
     }
 };
 
+pub const Generic = struct {
+    id: Ident,
+    expr: ?AstNodeId,
+};
+
+pub const TypeFnParam = union(enum) {
+    @"type": AstNodeId,
+    generic: Generic,
+
+    pub fn format(self: *const @This(), tree: *AstPrinter, w: *std.Io.Writer) !void {
+        switch(self.*) {
+            .@"type" => |v| try tree.format_node(v, w),
+            .generic => |g| {
+                _ = try w.write("$");
+                try tree.print_ident(g.id, w);
+                if (g.expr) |expr| {
+                    _ = try w.write(": ");
+                    try tree.format_node(expr, w);
+                }
+            },
+        }
+    }
+};
 pub const TypeFunction = struct {
-    params: []AstNodeId,
+    params: []TypeFnParam,
     ret_ty: ?AstNodeId,
 
 
@@ -500,7 +536,7 @@ pub const TypeFunction = struct {
         _ = try w.write("fn ");
         _ = try w.write("(");
         for (self.params, 0..) |p, i| {
-            try tree.format_node(p, w);
+            try p.format(tree, w);
             if (i < self.params.len -| 1) _ = try w.write(", ");
         }
         _ = try w.write(")");
@@ -652,9 +688,10 @@ pub const FnDecl = struct {
             try p.format(tree, w);
             if (i < self.params.len -| 1) _ = try w.write(", ");
         }
-        _ = try w.write(") ");
+        _ = try w.write(")");
 
         if (self.return_ty) |ret| {
+            _ = try w.write(" ");
             const old_assumed_type = tree.in_assumed_type;
             tree.in_assumed_type = true;
  
@@ -803,11 +840,16 @@ pub const Lambda = struct {
 
 pub const Attribute = struct {
     id: Ident,
-    args: ?[]AstNodeId,
+    args: []AstNodeId,
     pub fn format(self: *const @This(), tree: *AstPrinter, w: *std.Io.Writer) !void {
-        _ = self;
-        _ = tree;
-        _ = w;
+        _ = try w.write("@");
+        try tree.print_ident(self.id, w);
+        _ = try w.write("(");
+        for (self.args, 0..) |arg, i| {
+            try tree.format_node(arg, w);
+            if (i < self.args.len -% 1) _ = try w.write(", ");
+        }
+        _ = try w.write(")");
     }
 };
 
@@ -816,9 +858,11 @@ pub const AttributeList = struct {
     value: AstNodeId,
 
     pub fn format(self: *const @This(), tree: *AstPrinter, w: *std.Io.Writer) !void {
-        _ = self;
-        _ = tree;
-        _ = w;
+        for (self.attributes) |att| {
+            try att.format(tree, w);
+        }
+        _ = try w.write(" ");
+        try tree.format_node(self.value, w);
     }
 };
 
@@ -984,6 +1028,7 @@ pub const AstKind = enum {
     return_stmt,
     terminated,
     initializer,
+    array_literal,
     access_operator,
     index,
     unwrap,
@@ -1028,6 +1073,7 @@ pub const Ast = struct {
     return_stmt: []const ReturnStmt,
     terminated: []const Terminated,
     initializer: []const Initializer,
+    array_literal: []const ArrayLiteral,
     access_operator: []const AccessOperator,
     index: []const IndexOp,
     unwrap: []const Unwrap,

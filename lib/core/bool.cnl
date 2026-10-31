@@ -1,0 +1,5 @@
+mod .{
+    .bool = bool,
+};
+
+let bool = type true | false;

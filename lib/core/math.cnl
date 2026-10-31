@@ -1,7 +1,7 @@
 /// Commonly used mathematical functions and constants
 /// All constants are verified via oeis.org when available, and are rounded to 160 digits
 /// Note that oeis generally does not have more digits than 150 digits, and as such constants are checked up to the digits available and are then extended using other tools
-mod type enum {
+mod .{
     .PI = PI,
     .TAU = TAU,
     .E = E,
@@ -14,6 +14,9 @@ mod type enum {
 };
 
 let meta = import "core/meta";
+let ops = import "core/operator.cnl";
+let int = import "core/ints.cnl";
+
 
 /// Archimedes' constant (π)
 /// OEIS number: A000796
@@ -51,8 +54,6 @@ let LN2 = 0.69314718055994530941723212145817656807550013436025525412068000949339
 /// Verified to 99 digits as of 2026
 let SQRT2 = 1.414213562373095048801688724209698078569671875376948073176679737990732478462107038850387534327641572735013846230912297024924836055850737212644121497099935831413;
 
-let ops = import "core/operator.cnl";
-let int = import "core/ints.cnl";
 
 fn abs(
     $T: T <= (ops.NegI | 0),
@@ -81,6 +82,7 @@ fn cos(
     let term: T = 0;
     let sign: 1 | -1 = 1;
     let power: int.u32 = 0;
+    @inlin()
     while abs(term) > tolerance {
         result = result + ( sign * term );
 

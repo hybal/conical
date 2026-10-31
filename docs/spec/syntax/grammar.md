@@ -36,6 +36,7 @@ UNICODE_NON_CHARACTERS ::= [U+00FDD0-U+00FDEF]
                          | [U+0FFFFE-U+0FFFFF]
                          | [U+10FFFE-U+10FFFF]
 
+IDENTIFIER          ::= [A-Za-z_] [A-Za-z0-9_]*
 ```
 ## Comments
 
@@ -47,10 +48,9 @@ LINE_COMMENT  ::= '//' ( ~NEWLINE )* (NEWLINE | EOF)
 BLOCK_COMMENT ::= '/*' ( BLOCK_COMMENT | ~DISALLOWED_CHARACTERS )* '*/'
 ```
 
-## Identifiers, Keywords, and Digits
+## Keywords 
 
 ```ebnf
-IDENTIFIER          ::= [A-Za-z_] [A-Za-z0-9_]*
 KEYWORD_IF          ::= 'if'
 KEYWORD_ELSE        ::= 'else'
 KEYWORD_WHILE       ::= 'while'
@@ -61,10 +61,6 @@ KEYWORD_BREAK       ::= 'break'
 KEYWORD_IN          ::= 'in'
 KEYWORD_MATCH       ::= 'match'
 KEYWORD_FN          ::= 'fn'
-KEYWORD_INLINE      ::= 'inline'
-KEYWORD_PUB         ::= 'pub'
-KEYWORD_EXPORT      ::= 'export'
-KEYWORD_EXTERN      ::= 'extern'
 KEYWORD_IMPORT      ::= 'import'
 KEYWORD_LET         ::= 'let'
 KEYWORD_MUT         ::= 'mut'
@@ -73,25 +69,19 @@ KEYWORD_MOVE        ::= 'move'
 KEYWORD_RETURN      ::= 'return'
 KEYWORD_STRUCT      ::= 'struct'
 KEYWORD_ENUM        ::= 'enum'
-KEYWORD_INTERFACE   ::= 'interface'
-KEYWORD_USE         ::= 'use'
+KEYWORD_INTERFACE   ::= 'interface' -- reserved for future use
+KEYWORD_USE         ::= 'use' -- reserved 
 KEYWORD_MOD         ::= 'mod'
-KEYWORD_COMPTIME    ::= 'comptime'
-KEYWORD_AS          ::= 'as'
-KEYWORD_STATIC      ::= 'static'
+KEYWORD_COMPTIME    ::= 'comptime' -- reserved 
+KEYWORD_AS          ::= 'as' -- reserved
 KEYWORD_TYPE        ::= 'type'
-KEYWORD_DISTINCT    ::= 'distinct'
-KEYWORD_REL         ::= 'rel'
-KEYWORD_LINEAR      ::= 'linear'
-KEYWORD_AFFINE      ::= 'affine'
-KEYWORD_CONST       ::= 'const'
 KEYWORD_IMPL        ::= 'impl'
-KEYWORD_WHEN        ::= 'when'
+KEYWORD_WHEN        ::= 'when' -- reserved
 KEYWORD_SELF        ::= 'Self'
-KEYWORD_WHERE       ::= 'where'
+KEYWORD_WHERE       ::= 'where' -- reserved
 KEYWORD_WITH        ::= 'with'
-KEYWORD_MACRO       ::= 'macro'
-KEYWORD_PURE        ::= 'pure'
+KEYWORD_MACRO       ::= 'macro' -- reserved
+KEYWORD_PURE        ::= 'pure' -- reserved
 KEYWORD_TRUE        ::= 'true'
 KEYWORD_FALSE       ::= 'false'
 KEYWORD_ANYTYPE     ::= 'anytype'
@@ -110,13 +100,12 @@ ESCAPE_SEQUENCE        ::= '\\' ([0ntrvfb'"\]
                          | 'x' {HEX_DIGIT, 2}
                          | 'u' {HEX_DIGIT, 4}
                          | 'U' {HEX_DIGIT, 8}
-
-
 ```
 
 ## Literals
 
 ```ebnf
+-- in the future strings/characters/source will be verified to be unicode
 DISALLOWED_CHARACTERS ::= [U+000000-U+00001F]
                         | [U+00007F]
                         | [U+000080-U+00009F] 
@@ -137,7 +126,6 @@ HEX_LITERAL           ::= '0' [xX] ( HEX_DIGIT | '_' )+
 
 FLOAT_LITERAL         ::= {SIGN} DECIMAL_LITERAL ( '.' DECIMAL_LITERAL | '.' DECIMAL_LITERAL [eE] {SIGN} DIGIT* )
 
-RANGE_LITERAL         ::= ( INTEGER_LITERAL | FLOAT_LITERAL ) {'!'} '..' {'!'} ( INTEGER_LITERAL | FLOAT_LITERAL )
 
 SYMBOL                ::= '.' IDENTIFIER
 ```
@@ -147,12 +135,13 @@ SYMBOL                ::= '.' IDENTIFIER
 
 ### Arithmetic Operators
 
+
 This is the precedence table for arithmetic operators:
 
 | Precedence (High -> Low) | Operator(s)                   | Description                                         | Example                      |
 | -------------------------|-------------------------------|-----------------------------------------------------|------------------------------|
 | 1                        | `()`, `{}`                    | Grouping                                            | `(a+b)*c`, `{ let a = 1; a}` |
-| 2                        | `.`, `\|>`                    | Dot Operator / Access Operator, Sequence Operator   | `a.b`, `1 \|> add(2)`         |
+| 2                        | `.`, `\|>`                    | Dot Operator / Access Operator, Sequence Operator   | `a.b`, `1 \|> add(2)`        |
 | 3                        | `expr(params)`                | Function Call                                       | `add(1, 2)`                  |
 | 4                        | `!`, `~`, `+`, `-`            | Logical NOT, Bitwise NOT, Unary plus/minus          | `!x`, `~x`, `-x`             |
 | 5                        | `*`, `/`, `%`                 | Multiply, Divide, Modulus                           | `a*b`, `a/b`, `a%b`          |
@@ -175,13 +164,13 @@ This is the precedence table for type operators:
 
 | Precedence (High -> Low) | Operator(s)                   | Description                                          | Example                     |
 |--------------------------|-------------------------------|------------------------------------------------------|-----------------------------|
-| 1                        | `()`                          | Grouping                                             | `(A \| B) * C`               |
+| 1                        | `()`                          | Grouping                                             | `(A \| B) * C`              |
 | 2                        | `id: expr`                    | Label                                                | `x: i32`                    |
 | 3                        | `*`                           | Cartesian Product                                    | `A * B`                     |
 | 4                        | `&`                           | Intersection                                         | `A & B`                     |
 | 5                        | `-`                           | Difference                                           | `A - B`                     |
-| 6                        | `\|`                          | Union                                                | `A \| B`                     |
-| 7                        | `^`, `with`                   | Metadata Operators                                   | `A ^ builtin::write`        |
+| 6                        | `\|`                          | Union                                                | `A \| B`                    |
+| 7                        | `with`                        | Associative Operator                                 | `A with impl { fn foo(); }` |
 
 ## Top-Level
 
@@ -189,191 +178,10 @@ This is the precedence table for type operators:
 ```ebnf
 PROGRAM ::= ITEM*
 ```
-
-
-## Variables
+## Attributes
 
 ```ebnf
-LET_BINDING          ::= KEYWORD_LET {BINDING_MODIFIER} BINDING ';'
-
-BINDING_MODIFIER     ::= KEYWORD_ALIAS | KEYWORD_MUT | KEYWORD_MOVE
-
-BINDING              ::= IDENTIFIER {':' TYPE_EXPRESSION} '=' EXPRESSION
-
-
-```
- 
-## Types
-
-> **NOTE**:
-> The precedence level of TYPE\_EXPRESSION\_PRODUCT may be changed in the future
-
-
-```ebnf
-
-TYPE_EXPRESSION                  ::= TYPE_EXPRESSION_METADATA
-
-TYPE_EXPRESSION_METADATA         ::= TYPE_EXPRESSION_PREFIX ( KEYWORD_WITH TYPE_EXPRESSION_PREFIX )*
-
-TYPE_EXPRESSION_PREFIX           ::= KEYWORD_REL TYPE_EXPRESSION | TYPE_EXPRESSION_DEFAULT
-
-TYPE_EXPRESSION_DEFAULT          ::= TYPE_EXPRESSION_INCLUSION { '=' EXPRESSION }
-
-TYPE_EXPRESSION_STRICT_INCLUSION ::= TYPE_EXPRESSION_INCLUSION ( ( '<' | '>' ) TYPE_EXPRESSION_INCLUSION )*
-
-TYPE_EXPRESSION_INCLUSION        ::= TYPE_EXPRESSION_MEMBERSHIP ( ( '<=' | '>=' ) TYPE_EXPRESSION_MEMBERSHIP )*
-
-TYPE_EXPRESSION_MEMBERSHIP       ::= TYPE_EXPRESSION_DIFFERENCE ( KEYWORD_IN TYPE_EXPRESSION_DIFFERENCE )*
-
-TYPE_EXPRESSION_DIFFERENCE       ::= TYPE_EXPRESSION_UNION ( '-' TYPE_EXPRESSION_UNION )*
-
-TYPE_EXPRESSION_UNION            ::= TYPE_EXPRESSION_INTERSECTION ( '|' TYPE_EXPRESSION_INTERSECTION )*
-
-TYPE_EXPRESSION_INTERSECTION     ::= TYPE_EXPRESSION_PRODUCT ( '&' TYPE_EXPRESSION_PRODUCT )*
-
-TYPE_EXPRESSION_PRODUCT          ::= TYPE_EXPRESSION_UNARY ( '*' TYPE_EXPRESSION_UNARY )*
-
-TYPE_EXPRESSION_UNARY            ::= ( '&' | '&' KEYWORD_MUT | '[]' | '[' EXPRESSION ']' )* TYPE_EXPRESSION_GROUPING
-
-TYPE_EXPRESSION_POSTFIX          ::= TYPE_EXPRESSION_GROUPING '(' { EXPRESSION ( ',' EXPRESSION )* {','}} ')'
-
-TYPE_EXPRESSION_GROUPING         ::= '(' TYPE_EXPRESSION ')' 
-                                   | EXPRESSION_BLOCK 
-                                   | IDENTIFIER 
-                                   | TYPE_EXPRESSION_LABEL 
-                                   | TYPE_EXPRESSION_SUGAR 
-                                   | TYPE_EXPRESSION_PRIMARY
-
-TYPE_EXPRESSION_LABEL            ::= IDENTIFIER ':' TYPE_EXPRESSION_GROUPING
-
-
-TYPE_EXPRESSION_PRIMARY          ::= TYPE_EXPRESSION_SET
-                                   | KEYWORD_SELF 
-                                   | KEYWORD_TYPE
-                                   | KEYWORD_ANYTYPE
-                                   | KEYWORD_ANYINT
-                                   | KEYWORD_ANYFLOAT
-                                   | KEYWORD_REL TYPE_EXPRESSION
-                                   | '_'
-                                   | EXPRESSION_LITERAL
-
-TYPE_EXPRESSION_SET              ::= '.' '{' { EXPRESSION_LITERAL ( ',' EXPRESSION_LITERAL )* {','} } '}'
-
-
-TYPE_EXPRESSION_SUGAR            ::= TYPE_STRUCT_SUGAR | TYPE_ENUM_SUGAR | TYPE_IMPL_SUGAR | RANGE_LITERAL
-
-TYPE_STRUCT_SUGAR                ::= KEYWORD_STRUCT '{' IDENTIFIER ':' TYPE_EXPRESSION (',' IDENTIFIER ':' TYPE_EXPRESSION)* {','} '}'
-
-TYPE_ENUM_SUGAR                  ::= KEYWORD_ENUM '{' ( IDENTIFIER { ':' TYPE_EXPRESSION } ( ',' IDENTIFIER { ':' TYPE_EXPRESSION } ) * ) '}'
-
-TYPE_IMPL_SUGAR                  ::= KEYWORD_IMPL '{' ITEM+ '}'
-
-
-```
-
-
-## Functions
-
-```ebnf
-
-FUNCTION_DECLARATION ::= KEYWORD_FN IDENTIFIER FUNCTION_SIGNATURE ( ( '=>' ( EXPRESSION_BLOCK | EXPRESSION ';' ) ) | ';' )
-
-FUNCTION_SIGNATURE   ::= PARAMETER_LIST {TYPE_EXPRESSION}
-
-PARAMETER_LIST       ::= '(' { { BINDING_MODIFIER } IDENTIFIER ':' TYPE_EXPRESSION (',' IDENTIFIER ':' TYPE_EXPRESSION )* {','} } ')'
-
-```
-
-## Expressions
-
-> **NOTE**:
-> The precedence level of type expressions are subject to change.
-
-```ebnf
-EXPRESSION                ::= KEYWORD_TYPE TYPE_EXPRESSION 
-                            | EXPRESSION_RETURN
-
-EXPRESSION_RETURN         ::= KEYWORD_RETURN EXPRESSION | EXPRESSION_IMPORT
-
-EXPRESSION_IMPORT         ::= KEYWORD_IMPORT EXPRESSION | EXPRESSION_MATCH
-
-EXPRESSION_BLOCK          ::= ATTRIBUTE* '{' (STATEMENT)* '}'
-
-EXPRESSION_OPTIONAL_BLOCK ::= EXPRESSION_BLOCK | EXPRESSION
-
-EXPRESSION_MATCH          ::= KEYWORD_MATCH EXPRESSION '{' MATCH_ARM+ '}' | EXPRESSION_LOGICAL_OR
-
-MATCH_ARM                 ::= TYPE_EXPRESSION '=>' { '|' IDENTIFIER ( ',' IDENTIFIER ) {','} '|' } EXPRESSION_OPTIONAL_BLOCK
-
-EXPRESSION_LOGICAL_OR     ::= EXPRESSION_LOGICAL_AND ( '||' EXPRESSION_LOGICAL_AND )*
-
-EXPRESSION_LOGICAL_AND    ::= EXPRESSION_BITWISE_OR ( '&&' EXPRESSION_BITWISE_OR )*
-
-EXPRESSION_BITWISE_OR     ::= EXPRESSION_BITWISE_XOR ( '|' EXPRESSION_BITWISE_XOR )*
-
-EXPRESSION_BITWISE_XOR    ::= EXPRESSION_BITWISE_AND ( '^' EXPRESSION_BITWISE_AND )*
-
-EXPRESSION_BITWISE_AND    ::= EXPRESSION_EQUALITY ( '&' EXPRESSION_EQUALITY )*
-
-EXPRESSION_EQUALITY       ::= EXPRESSION_RELATIONAL ( ('==' | '!=' ) EXPRESSION_RELATIONAL )*
-
-EXPRESSION_RELATIONAL     ::= EXPRESSION_SHIFT ( ('<' | '<=' | '>' | '>=' ) EXPRESSION_SHIFT )*
-
-EXPRESSION_SHIFT          ::= EXPRESSION_ADDITIVE ( ( '<<' | '>>' ) EXPRESSION_ADDITIVE )*
-
-EXPRESSION_ADDITIVE       ::= EXPRESSION_MULTIPLICATIVE ( ( '+' | '-' ) EXPRESSION_MULTIPLICATIVE )*
-
-EXPRESSION_MULTIPLICATIVE ::= EXPRESSION_UNARY ( ( '*' | '/' | '%' )  EXPRESSION_UNARY )*
-
-EXPRESSION_UNARY          ::= ( '-' | '!' | '~' | '*' | '&' | '&&' ) EXPRESSION_UNARY
-                            | EXPRESSION_POSTFIX
-
-
-EXPRESSION_POSTFIX        ::= EXPRESSION_SEQUENCE
-                            (
-                              EXPRESSION_FUNCTION_CALL
-                            | EXPRESSION_INDEX
-                            | EXPRESSION_ACCESS
-                            | EXPRESSION_UNWRAP
-                            )* 
-
-FUNCTION_CALL_ARGUMENT    ::= { '.' IDENTIFIER '=' } EXPRESSION
-
-EXPRESSION_FUNCTION_CALL  ::= '(' { FUNCTION_CALL_ARGUMENT (',' FUNCTION_CALL_ARGUMENT)* {','} } ')'
-
-EXPRESSION_INDEX          ::= '[' (EXPRESSION { '..' } { EXPRESSION }) ']' 
-
-EXPRESSION_ACCESS         ::= '.' IDENTIFIER
-
-EXPRESSION_UNWRAP         ::= '?'
-
-
-EXPRESSION_SEQUENCE       ::= EXPRESSION_INITIALIZER { '|>' EXPRESSION }
-
-EXPRESSION_INITIALIZER    ::= '.' { '(' TYPE_EXPRESSION ')' } '{' ({'.' IDENTIFIER '='} EXPRESSION) (',' {'.' IDENTIFIER '='} EXPRESSION)* {','} '}'
-                            | EXPRESSION_PRIMARY
-
-EXPRESSION_PRIMARY        ::= '(' EXPRESSION ')'
-                            | EXPRESSION_LAMBDA
-                            | EXPRESSION_BLOCK 
-                            | EXPRESSION_TERMINAL
-
-
-EXPRESSION_LAMBDA         ::= '\\' LAMBDA_PARAMETER_LIST '=>' EXPRESSION_OPTIONAL_BLOCK
-
-LAMBDA_PARAMETER_LIST     ::= {'$'} IDENTIFIER | ('(' { {'$'} IDENTIFIER { ':' TYPE_EXPRESSION } ( ',' {'$'} IDENTIFIER { ':' TYPE_EXPRESSION } )* {','} } ')') {TYPE_EXPRESSION}
-
-EXPRESSION_TERMINAL       ::= IDENTIFIER
-                            | EXPRESSION_LITERAL
-
-EXPRESSION_LITERAL        ::= INTEGER_LITERAL
-                            | FLOAT_LITERAL 
-                            | STRING_LITERAL 
-                            | RAW_STRING_LITERAL 
-                            | CHAR_LITERAL 
-                            | BOOL_LITERAL
-                            | SYMBOL
-
+ATTRIBUTE  ::= '@' IDENTIFIER  '(' { EXPRESSION ( ',' EXPRESSION )* } ')' 
 ```
 
 ## Statements
@@ -414,11 +222,178 @@ LOOP_CONTINUE         ::= KEYWORD_CONTINUE ';'
 LOOP_BREAK            ::= KEYWORD_BREAK ';'
 
 MOD_STATEMENT         ::= KEYWORD_MOD EXPRESSION ';'
-
 ```
 
-## Attributes
+## Functions
 
 ```ebnf
-ATTRIBUTE  ::= '@' IDENTIFIER { '(' { EXPRESSION ( ',' EXPRESSION )* } ')' }
+FUNCTION_DECLARATION ::= KEYWORD_FN IDENTIFIER FUNCTION_SIGNATURE ( ( '=>' ( EXPRESSION_BLOCK | EXPRESSION ';' ) ) | ';' )
+
+FUNCTION_SIGNATURE   ::= PARAMETER_LIST {TYPE_EXPRESSION}
+
+PARAMETER_LIST       ::= '(' { { BINDING_MODIFIER } IDENTIFIER ':' TYPE_EXPRESSION (',' IDENTIFIER ':' TYPE_EXPRESSION )* {','} } ')'
 ```
+
+## Variables
+
+```ebnf
+LET_BINDING          ::= KEYWORD_LET {BINDING_MODIFIER} BINDING ';'
+
+BINDING_MODIFIER     ::= KEYWORD_ALIAS | KEYWORD_MUT | KEYWORD_MOVE 
+
+BINDING              ::= IDENTIFIER {':' TYPE_EXPRESSION} '=' EXPRESSION
+```
+
+## Expressions
+
+> **NOTE**:
+> The sequence operator is currently incorrect
+
+```ebnf
+EXPRESSION                ::= KEYWORD_TYPE TYPE_EXPRESSION 
+                            | EXPRESSION_RETURN
+
+EXPRESSION_RETURN         ::= KEYWORD_RETURN EXPRESSION | EXPRESSION_IMPORT
+
+EXPRESSION_IMPORT         ::= KEYWORD_IMPORT EXPRESSION | EXPRESSION_MATCH
+
+EXPRESSION_BLOCK          ::= ATTRIBUTE* '{' (STATEMENT)* '}'
+
+EXPRESSION_OPTIONAL_BLOCK ::= EXPRESSION_BLOCK | EXPRESSION
+
+EXPRESSION_MATCH          ::= KEYWORD_MATCH EXPRESSION '{' ( MATCH_ARM ( ',' MATCH_ARM )* {','} ) '}' | EXPRESSION_LOGICAL_OR
+
+MATCH_ARM                 ::= TYPE_EXPRESSION '=>' { '|' IDENTIFIER ( ',' IDENTIFIER ) {','} '|' } EXPRESSION_OPTIONAL_BLOCK
+
+EXPRESSION_LOGICAL_OR     ::= EXPRESSION_LOGICAL_AND ( '||' EXPRESSION_LOGICAL_AND )*
+
+EXPRESSION_LOGICAL_AND    ::= EXPRESSION_BITWISE_OR ( '&&' EXPRESSION_BITWISE_OR )*
+
+EXPRESSION_BITWISE_OR     ::= EXPRESSION_BITWISE_XOR ( '|' EXPRESSION_BITWISE_XOR )*
+
+EXPRESSION_BITWISE_XOR    ::= EXPRESSION_BITWISE_AND ( '^' EXPRESSION_BITWISE_AND )*
+
+EXPRESSION_BITWISE_AND    ::= EXPRESSION_EQUALITY ( '&' EXPRESSION_EQUALITY )*
+
+EXPRESSION_EQUALITY       ::= EXPRESSION_RELATIONAL ( ('==' | '!=' ) EXPRESSION_RELATIONAL )*
+
+EXPRESSION_RELATIONAL     ::= EXPRESSION_SHIFT ( ('<' | '<=' | '>' | '>=' ) EXPRESSION_SHIFT )*
+
+EXPRESSION_SHIFT          ::= EXPRESSION_ADDITIVE ( ( '<<' | '>>' ) EXPRESSION_ADDITIVE )*
+
+EXPRESSION_ADDITIVE       ::= EXPRESSION_MULTIPLICATIVE ( ( '+' | '-' ) EXPRESSION_MULTIPLICATIVE )*
+
+EXPRESSION_MULTIPLICATIVE ::= EXPRESSION_UNARY ( ( '*' | '/' | '%' )  EXPRESSION_UNARY )*
+
+EXPRESSION_UNARY          ::= ( '-' | '!' | '~' | '*' | '&' | '&&' ) EXPRESSION_UNARY
+                            | EXPRESSION_POSTFIX
+
+EXPRESSION_POSTFIX        ::= EXPRESSION_SEQUENCE
+                            (
+                              EXPRESSION_FUNCTION_CALL
+                            | EXPRESSION_INDEX
+                            | EXPRESSION_ACCESS
+                            | EXPRESSION_UNWRAP
+                            )* 
+
+FUNCTION_CALL_ARGUMENT    ::= { '.' {'$'} IDENTIFIER '=' } EXPRESSION
+
+EXPRESSION_FUNCTION_CALL  ::= '(' { FUNCTION_CALL_ARGUMENT (',' FUNCTION_CALL_ARGUMENT)* {','} } ')'
+
+EXPRESSION_INDEX          ::= '[' (EXPRESSION { '..' } { EXPRESSION }) ']' 
+
+EXPRESSION_ACCESS         ::= '.' IDENTIFIER
+
+EXPRESSION_UNWRAP         ::= '?'
+
+EXPRESSION_SEQUENCE       ::= EXPRESSION_INITIALIZER { '|>' EXPRESSION }
+
+EXPRESSION_INITIALIZER    ::= '.' { '(' TYPE_EXPRESSION ')' } '{' ({'.' IDENTIFIER '='} EXPRESSION) (',' {'.' IDENTIFIER '='} EXPRESSION)* {','} '}'
+                            | EXPRESSION_PRIMARY
+
+EXPRESSION_PRIMARY        ::= '(' EXPRESSION ')'
+                            | EXPRESSION_LAMBDA
+                            | EXPRESSION_BLOCK 
+                            | EXPRESSION_LITERAL
+                            | EXPRESSION_ARRAY_LITERAL
+
+
+EXPRESSION_LAMBDA         ::= '\\' LAMBDA_PARAMETER_LIST '=>' EXPRESSION_OPTIONAL_BLOCK
+
+LAMBDA_PARAMETER_LIST     ::= {'$'} IDENTIFIER | ('(' { {'$'} IDENTIFIER { ':' TYPE_EXPRESSION } ( ',' {'$'} IDENTIFIER { ':' TYPE_EXPRESSION } )* {','} } ')') {TYPE_EXPRESSION}
+
+EXPRESSION_ARRAY_LITERAL  ::= '[' { EXPRESSION (',' EXPRESSION)* {','} } ']'
+
+EXPRESSION_LITERAL        ::= INTEGER_LITERAL
+                            | FLOAT_LITERAL 
+                            | STRING_LITERAL 
+                            | RAW_STRING_LITERAL 
+                            | CHAR_LITERAL 
+                            | BOOL_LITERAL
+                            | SYMBOL
+                            | IDENTIFIER
+```
+
+## Types
+
+```ebnf
+TYPE_EXPRESSION                  ::= TYPE_EXPRESSION_ASSOCIATIVE
+
+TYPE_EXPRESSION_ASSOCIATIVE      ::= TYPE_EXPRESSION_DEFAULT ( KEYWORD_WITH TYPE_EXPRESSION_DEFAULT )*
+
+TYPE_EXPRESSION_DEFAULT          ::= TYPE_EXPRESSION_INCLUSION { ':=' EXPRESSION }
+
+TYPE_EXPRESSION_STRICT_INCLUSION ::= TYPE_EXPRESSION_INCLUSION ( ( '<' | '>' ) TYPE_EXPRESSION_INCLUSION )*
+
+TYPE_EXPRESSION_INCLUSION        ::= TYPE_EXPRESSION_MEMBERSHIP ( ( '<=' | '>=' ) TYPE_EXPRESSION_MEMBERSHIP )*
+
+TYPE_EXPRESSION_MEMBERSHIP       ::= TYPE_EXPRESSION_DIFFERENCE ( KEYWORD_IN TYPE_EXPRESSION_DIFFERENCE )*
+
+TYPE_EXPRESSION_DIFFERENCE       ::= TYPE_EXPRESSION_UNION ( '-' TYPE_EXPRESSION_UNION )*
+
+TYPE_EXPRESSION_UNION            ::= TYPE_EXPRESSION_INTERSECTION ( '|' TYPE_EXPRESSION_INTERSECTION )*
+
+TYPE_EXPRESSION_INTERSECTION     ::= TYPE_EXPRESSION_PRODUCT ( '&' TYPE_EXPRESSION_PRODUCT )*
+
+TYPE_EXPRESSION_PRODUCT          ::= TYPE_EXPRESSION_UNARY ( '*' TYPE_EXPRESSION_UNARY )*
+
+TYPE_EXPRESSION_UNARY            ::= ( '&' | '&' KEYWORD_MUT | '[]' | '[' EXPRESSION ']' )* TYPE_EXPRESSION_GROUPING
+
+TYPE_EXPRESSION_POSTFIX          ::= TYPE_EXPRESSION_GROUPING '(' { EXPRESSION ( ',' EXPRESSION )* {','}} ')'
+
+TYPE_EXPRESSION_GROUPING         ::= '(' TYPE_EXPRESSION ')' 
+                                   | EXPRESSION_BLOCK 
+                                   | IDENTIFIER 
+                                   | TYPE_EXPRESSION_LABEL 
+                                   | TYPE_EXPRESSION_SUGAR 
+                                   | TYPE_EXPRESSION_PRIMARY
+
+TYPE_EXPRESSION_LABEL            ::= IDENTIFIER ':' TYPE_EXPRESSION_GROUPING
+
+
+TYPE_EXPRESSION_PRIMARY          ::= TYPE_EXPRESSION_SET
+                                   | KEYWORD_SELF 
+                                   | KEYWORD_TYPE
+                                   | KEYWORD_ANYTYPE
+                                   | KEYWORD_ANYINT
+                                   | KEYWORD_ANYFLOAT
+                                   | '_'
+                                   | EXPRESSION_LITERAL
+
+TYPE_EXPRESSION_SET              ::= '.' '{' { EXPRESSION_LITERAL ( ',' EXPRESSION_LITERAL )* {','} } '}'
+
+
+TYPE_EXPRESSION_SUGAR            ::= TYPE_STRUCT_SUGAR | TYPE_ENUM_SUGAR | TYPE_IMPL_SUGAR | RANGE_LITERAL
+
+TYPE_STRUCT_SUGAR                ::= KEYWORD_STRUCT '{' IDENTIFIER ':' TYPE_EXPRESSION (',' IDENTIFIER ':' TYPE_EXPRESSION)* {','} '}'
+
+TYPE_ENUM_SUGAR                  ::= KEYWORD_ENUM '{' ( IDENTIFIER { ':' TYPE_EXPRESSION } ( ',' IDENTIFIER { ':' TYPE_EXPRESSION } )* {','} ) '}'
+
+TYPE_IMPL_SUGAR                  ::= KEYWORD_IMPL '{' ITEM+ '}'
+
+RANGE_LITERAL         ::= ( INTEGER_LITERAL | FLOAT_LITERAL ) {'!'} '..' {'!'} ( INTEGER_LITERAL | FLOAT_LITERAL )
+```
+
+
+
+

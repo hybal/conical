@@ -30,6 +30,7 @@ pub const Terminal = union(enum) {
     literal: Literal,
     id: SymbolId,
     compound: CompoundLiteral,
+    array: ArrayLiteral,
 
 
     pub fn format(self: *const @This(), tree: *HirPrinter, w: *std.Io.Writer) !void {
@@ -37,6 +38,7 @@ pub const Terminal = union(enum) {
             .literal => |lit| try lit.format(tree, w),
             .id => |sym|  try tree.print_ident(tree.tree.symtab.get_symbol(sym).id, w),
             .compound => |c| try c.format(tree, w),
+            .array => |a| try a.format(tree, w),
         }
     }
 };
@@ -95,6 +97,19 @@ pub const CompoundLiteral = struct {
             if (i < self.values.len -| 1) _ = try w.write(", ");
         }
         _ = try w.write("}");
+    }
+};
+
+pub const ArrayLiteral = struct {
+    values: []HirNodeId,
+
+    pub fn format(self: *const @This(), tree: *HirPrinter, w: *std.Io.Writer) !void {
+        _ = try w.write("[");
+        for (self.values, 0..) |v, i| {
+            try tree.format_node(v, w);
+            if (i < self.values.len -| 1) _ = try w.write(", ");
+        }
+        _ = try w.write("]");
     }
 };
 
@@ -562,7 +577,7 @@ pub const Generic = struct {
 };
 
 pub const FnTypeParam = union(enum) {
-    generic: ?Generic,
+    generic: Generic,
     other: HirNodeId,
 
     pub fn format(self: *const @This(), tree: *HirPrinter, w: *std.Io.Writer) !void {
@@ -574,9 +589,7 @@ pub const FnTypeParam = union(enum) {
 
         switch(self.*) {
             .generic => |gen| {
-                if (gen) |g| {
-                    try g.format(tree, w);
-                }
+                try gen.format(tree, w);
             },
             .other => |expr| {
                 try tree.format_node(expr, w);
@@ -588,7 +601,7 @@ pub const FnTypeParam = union(enum) {
 
 pub const TypeFunction = struct {
     params: []FnTypeParam,
-    ret: HirNodeId,
+    ret: ?HirNodeId,
 
     pub fn format(self: *const @This(), tree: *HirPrinter, w: *std.Io.Writer) !void {
         const old_in_type = tree.in_type;
@@ -605,9 +618,9 @@ pub const TypeFunction = struct {
             if (i < self.params.len -| 1) _ = try w.write(", ");
         }
         _ = try w.write(")");
-        //if (self.ret) |ret| {
-            try tree.format_node(self.ret, w);
-        //}
+        if (self.ret) |ret| {
+            try tree.format_node(ret, w);
+        }
         tree.in_type = old_in_type;
     }
 };

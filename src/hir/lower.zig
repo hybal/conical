@@ -537,6 +537,8 @@ fn lower_single(self: *@This(), nodeid: ast.AstNodeId) anyerror!hir.HirNodeId {
         .binary_expr => try self.lower_binary_expr(nodeid),
         .unary_expr => try self.lower_unary_expr(nodeid),
         .terminal => try self.lower_terminal(nodeid),
+        .array_literal => try self.lower_array_literal(nodeid),
+        .type_function => try self.lower_type_function(nodeid),
         .type_binary_expr => try self.lower_type_binary_expr(nodeid),
         .type_metadata => try self.lower_type_metadata(nodeid),
         .type_literal => try self.lower_type_literal(nodeid),
@@ -756,6 +758,55 @@ fn lower_terminal(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
         },
     }
     unreachable;
+}
+
+
+fn lower_array_literal(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
+    std.debug.assert(self.tree.get(nodeid).@"0" == .array_literal);
+    const ast_node: *ast.ArrayLiteral = @alignCast(@ptrCast(self.tree.get(nodeid).@"1"));
+    const span = self.tree.get_span(nodeid);
+    var vals: std.ArrayList(hir.HirNodeId) = .empty;
+    for (ast_node.values) |v| {
+        try vals.append(self.allocator, try self.lower_single(v));
+    }
+    const arr = hir.ArrayLiteral {
+        .values = try vals.toOwnedSlice(self.allocator),
+    };
+    const node = hir.Terminal {
+        .array = arr,
+    };
+    const out = try self.builder.add_node(.terminal, span, node);
+    return out;
+}
+
+fn lower_type_function(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
+    std.debug.assert(self.tree.get(nodeid).@"0" == .type_function);
+    const ast_node: *ast.TypeFunction = @alignCast(@ptrCast(self.tree.get(nodeid).@"1"));
+    const span = self.tree.get_span(nodeid);
+    var params: std.ArrayList(hir.FnTypeParam) = .empty;
+
+    for (ast_node.params) |p| {
+        switch(p) {
+            .@"type" => |ty| try params.append(self.allocator, .{ .other = try self.lower_single(ty)}),
+            .generic => |gen| {
+                const id = try self.ident_to_intern(gen.id);
+                const expr = if (gen.expr) |expr| try self.lower_single(expr) else null;
+                try params.append(self.allocator, .{ .generic = .{ .id = id, .tyexpr = expr }});
+            }
+        }
+    }
+    const ret = if (ast_node.ret_ty) |ret| try self.lower_single(ret) else null;
+
+    const fn_type = hir.TypeFunction {
+        .params = try params.toOwnedSlice(self.allocator),
+        .ret = ret,
+    };
+
+    const node = hir.TypeTerminal {
+        .func = fn_type,
+    };
+    const out = try self.builder.add_node(.type_terminal, span, node);
+    return out;
 }
 
 fn lower_type_binary_expr(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
@@ -989,7 +1040,7 @@ fn lower_type_impl(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
     for (ast_node.declarations) |decl| {
         const kind = self.tree.get(decl).@"0";
         switch(kind) {
-            .var_decl => { std.debug.print("Unimplemented\n", .{}); unreachable; },
+            .var_decl => { std.log.err("Unimplemented\n", .{}); unreachable; },
             .fn_decl => {
                 const expr = try self.make_label_from_function(decl);
                 try exprs.append(self.allocator, expr);

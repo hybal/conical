@@ -82,11 +82,15 @@ pub const UnexpectedTokenError = struct {
             }
         };
 
-        return diag.ErrorType {
-
-            .ptr = try common.createWith(allocator, self.*),
-            .vtable = .{ .to_diagnostic = &vtable.to_diagnostic},
-        };
+//        return diag.ErrorType {
+//
+//            .ptr = try common.createWith(allocator, self.*),
+//            .vtable = .{ .to_diagnostic = &vtable.to_diagnostic},
+//        };
+        _ = vtable;
+        _ = self;
+        _ = allocator;
+        unreachable;
     }
 };
 

@@ -1,6 +1,6 @@
 *tags*
 docs/*.html
-build
+build/
 zig-out/
 .*
 !.gitignore

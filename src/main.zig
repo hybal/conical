@@ -24,7 +24,7 @@ pub fn main(init: std.process.Init) !u8 {
     _ = args_iter.skip();
     const path = args_iter.next();
     if (path == null) {
-        std.debug.print("Error: requires file path\n", .{});
+        std.log.err("requires file path\n", .{});
         return 1;
     }
     const pathf = try common.path.Path.create(path.?, gpa);
@@ -36,11 +36,17 @@ pub fn main(init: std.process.Init) !u8 {
     const ast = parser.parse() catch |e| {
         return e;
     };
-    std.debug.print("{f}\n", .{ast.printer(&ctx, buffer)});
-    
-    var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
-    const hir_tree = try hir_ctx.lower();
-    std.debug.print("{f}\n", .{hir_tree.printer(&ctx, buffer)});
+    std.log.debug("{f}\n", .{ast.printer(&ctx, buffer)});
+
+
+ //   var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
+ //   const hir_tree = try hir_ctx.lower();
+ //   std.log.debug("{f}\n", .{hir_tree.printer(&ctx, buffer)});
+
+//    var tir_ctx = tir.lower.init(gpa, &ctx, file, buffer, &hir_tree);
+//    const tir_val = try tir_ctx.lower();
+//    _ = tir_val;
+
     const stderr = std.debug.lockStderr(buff);
     try ctx.session.emit(&ctx, init.io, &stderr.file_writer.interface);
     std.debug.unlockStderr();

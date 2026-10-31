@@ -1,5 +1,5 @@
 /// Constants and functions common in the physical sciences
-/// All constants are checked using oeis.org, and are rounded to 20 significant figures
+/// All constants are checked using oeis.org, and are rounded to 20 significant figures if more are found
 mod .{
     C: C,
     PLANCK: PLANCK,

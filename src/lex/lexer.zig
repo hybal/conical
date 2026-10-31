@@ -87,10 +87,6 @@ pub const Tag = enum {
     keyword_in,         //KEYWORD_IN
     keyword_match,      //KEYWORD_MATCH
     keyword_fn,         //KEYWORD_FN
-    keyword_inline,     //KEYWORD_INLINE
-    keyword_pub,        //KEYWORD_PUB
-    keyword_export,     //KEYWORD_EXPORT
-    keyword_extern,     //KEYWORD_EXTERN
     keyword_import,     //KEYWORD_IMPORT
     keyword_let,        //KEYWORD_LET
     keyword_mut,        //KEYWORD_MUT
@@ -102,22 +98,14 @@ pub const Tag = enum {
     keyword_interface,  //KEYWORD_INTERFACE
     keyword_use,        //KEYWORD_USE
     keyword_mod,        //KEYWORD_MOD
-    keyword_comptime,   //KEYWORD_COMPTIME
     keyword_as,         //KEYWORD_AS
-    keyword_static,     //KEYWORD_STATIC
     keyword_type,       //KEYWORD_TYPE
-    keyword_distinct,   //KEYWORD_DISTINCT
-    keyword_rel,        //KEYWORD_REL
-    keyword_linear,     //KEYWORD_LINEAR
-    keyword_affine,     //KEYWORD_AFFINE
-    keyword_const,      //KEYWORD_CONST
     keyword_impl,       //KEYWORD_IMPL
     keyword_when,       //KEYWORD_WHEN
     keyword_Self,       //KEYWORD_SELF
     keyword_where,      //KEYWORD_WHERE
     keyword_with,       //KEYWORD_WITH
     keyword_macro,      //KEYWORD_MACRO
-    keyword_pure,       //KEYWORD_PURE
     keyword_true,       //KEYWORD_TRUE
     keyword_false,      //KEYWORD_FALSE
     keyword_anytype,    //KEYWORD_ANYTYPE
@@ -205,10 +193,6 @@ pub const Tag = enum {
             .keyword_in         => "in",
             .keyword_match      => "match",
             .keyword_fn         => "fn",
-            .keyword_inline     => "inline",
-            .keyword_pub        => "pub",
-            .keyword_export     => "export",
-            .keyword_extern     => "extern",
             .keyword_import     => "import",
             .keyword_let        => "let",
             .keyword_mut        => "mut",
@@ -220,22 +204,14 @@ pub const Tag = enum {
             .keyword_interface  => "interface",
             .keyword_use        => "use",
             .keyword_mod        => "mod",
-            .keyword_comptime   => "comptime",
             .keyword_as         => "as",
-            .keyword_static     => "static",
             .keyword_type       => "type",
-            .keyword_distinct   => "distinct",
-            .keyword_rel        => "rel",
-            .keyword_linear     => "linear",
-            .keyword_affine     => "affine",
-            .keyword_const      => "const",
             .keyword_impl       => "impl",
             .keyword_when       => "when",
             .keyword_Self       => "self",
             .keyword_where      => "where",
             .keyword_with       => "with",
             .keyword_macro      => "macro",
-            .keyword_pure       => "pure",
             .keyword_true       => "true",
             .keyword_false      => "false",
             .keyword_anytype    => "anytype",
@@ -259,10 +235,6 @@ pub const keywords = std.StaticStringMap(Tag).initComptime(.{
     .{ "in",       .keyword_in       },
     .{ "match",    .keyword_match    },
     .{ "fn",       .keyword_fn       },
-    .{ "inline",   .keyword_inline   },
-    .{ "pub",      .keyword_pub      },
-    .{ "export",   .keyword_export   },
-    .{ "extern",   .keyword_extern   },
     .{ "import",   .keyword_import   },
     .{ "let",      .keyword_let      },
     .{ "mut",      .keyword_mut      },
@@ -273,22 +245,14 @@ pub const keywords = std.StaticStringMap(Tag).initComptime(.{
     .{ "interface",.keyword_interface},
     .{ "use",      .keyword_use      },
     .{ "mod",      .keyword_mod      },
-    //.{ "comptime", .keyword_comptime },
     .{ "as",       .keyword_as       },
-    .{ "static",   .keyword_static   },
     .{ "type",     .keyword_type     },
-    .{ "distinct", .keyword_distinct },
-    .{ "rel",      .keyword_rel      },
-    .{ "linear",   .keyword_linear   },
-    .{ "affine",   .keyword_affine   },
-    .{ "const",    .keyword_const    },
     .{ "impl",     .keyword_impl     },
     .{ "when",     .keyword_when     },
     .{ "Self",     .keyword_Self     },
     .{ "where",    .keyword_where    },
     .{ "with",     .keyword_with     },
     .{ "macro",    .keyword_macro    },
-    .{ "pure",     .keyword_pure     },
     .{ "true",     .keyword_true     },
     .{ "false",    .keyword_false    },
     .{ "anytype",  .keyword_anytype  },
@@ -612,7 +576,6 @@ pub const Lexer = struct {
                           //TODO: add unicode support
                     if (self.next_if('\\')) |_| {
                         if (!self.parse_escape() or !self.is_next('\'')) {
-                            std.debug.print("DEBUG A\n", .{});
                             tag = .invalid;
                             break;
                         }
@@ -640,7 +603,6 @@ pub const Lexer = struct {
                     while (self.has_next() and current != '\"') {
                         switch (current orelse 0) {
                             '\n', 0x01...0x08, 0x0b...0x1f, 0x7f => {
-                                std.debug.print("DEBUG B\n", .{});
                                 tag = .invalid;
                                 _ = self.next();
                                 break;
@@ -649,13 +611,11 @@ pub const Lexer = struct {
                         }
                         if (current == '\\') {
                             if (!self.parse_escape()) {
-                                std.debug.print("DEBUG C\n", .{});
                                 tag = .invalid;
                             }
                         }
                         if (!self.has_next()) {
                             tag = .invalid;
-                            std.debug.print("DEBUG D\n", .{});
                             break;
                         }
                         current = self.next();
@@ -664,10 +624,11 @@ pub const Lexer = struct {
                         tag = .string_literal;
                     }
                 },
+
+
                 '`' => { //parses literal string literals, which can span multiple lines but will treat escape sequences literally
                     while (self.has_next() and !self.is_next('`')) : (_ = self.next()) {
                         if (!self.has_next()) {
-                            std.debug.print("DEBUG E\n", .{});
                             tag = .invalid;
                             break;
                         }
@@ -725,7 +686,7 @@ pub const Lexer = struct {
             }
             break;
         }
-        ////std.debug.print("DEBUG: {any}\n", .{tag});
+
         return .{ .span = .{ .start = start, .end = self.index, .fileid = self.file}, .tag = tag };
     }
 };
