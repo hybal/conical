@@ -21,8 +21,8 @@ const ParseErrorKind = enum(u16) {
 
 comptime {
     const info = @typeInfo(ParseErrorKind).@"enum";
-    for (info.fields) |field| {
-        if (field.value > diag.PARSE_ERROR_RANGE.@"1") {
+    for (info.field_values) |field| {
+        if (field > diag.PARSE_ERROR_RANGE.@"1") {
             @compileError("A field in ParseErrorKind exceeds the allowed limit");
         }
     }

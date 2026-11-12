@@ -4,6 +4,7 @@ const common = @import("common");
 const lex = @import("lex");
 const parse = @import("parse");
 const hir = @import("hir");
+const types = @import("types");
 //const tir = @import("tir");
 //const sets = @import("types").set;
 //const mir = @import("mir");
@@ -37,6 +38,8 @@ pub fn main(init: std.process.Init) !u8 {
         return e;
     };
     std.log.debug("{f}\n", .{ast.printer(&ctx, buffer)});
+
+    std.log.info("{}\n", .{@sizeOf(types.set.Set)});
 
 
  //   var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);

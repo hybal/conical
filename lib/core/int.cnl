@@ -187,6 +187,7 @@ fn Int(a: comptime_int, b: comptime_int) type => {
     }
 
     let div_range = type {div_start}..{div_end};
+    let mod_range = type 0..{b-1};
 
     let negate_start = -a;
     let negate_end = -b;
@@ -211,6 +212,7 @@ fn Int(a: comptime_int, b: comptime_int) type => {
     let bitxor_range = bitwise_range;
 
     let bitand_range = range;
+
 
 
     let arith_functions = type impl {

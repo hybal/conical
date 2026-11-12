@@ -180,6 +180,10 @@ pub const Tir = struct {
     functions: []Function,
     mod_expr: ?InstrId,
     span_table: std.AutoHashMap(InstrId, common.Span),
+
+    pub fn get_instr(self: *@This(), instrid: InstrId) Instr {
+        return self.instrs[instrid];
+    }
 };
 
 pub const TirBuilder = struct {

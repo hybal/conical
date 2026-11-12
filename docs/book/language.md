@@ -16,11 +16,11 @@ Most common literals will be supported.
 ```conical
 1234 // Normal integers
 0b01101 // Binary
-0XDEADbeef // Hex, note that case is ignored
+0XDEADbeef // Hexadecimal, case is ignored
 0o01234567 // Octal
 0.124543 // Floating Point
 .123 // As long as there is one decimal point its a float
-1. // This version may be removed for clarity reasons idk
+1. // This version may be removed for clarity reasons
 0.1e23 // Scientific notation (literally just literal [eE] signed integer literal)
 -1.0 // signs are of course supported, including +
 +2
@@ -31,7 +31,7 @@ Most common literals will be supported.
 
 "Hello, World!" // A utf-8 encoded string, since strings are arrays they can't be polymorphic like characters, so instead they are just utf-8.
 
-.abc // if the type allows it, arbitrary identifiers can be used as values, these are called symbols (the leading period may be removed in the future)
+.abc // a symbol, essentially just a named constant
 
 ```
 
@@ -46,31 +46,22 @@ let a = "Hello"; // variables can be rebound, in which case the previous variabl
 ```
 
 ## Functions
-
+Functions are declared as such:
 ```conical
-// There are two syntaxes for functions, postfix:
-fn add(a, b): (i32, i32) -> i32 {
+fn add(a: i32, b: i32) i32 => {
     a + b
 }
-
-// and infix:
-fn add(a: i32, b: i32) -> i32 {
-    a + b
-}
-
-//note that the two styles *cannot* be mixed
-
-// Arguments can also have default values
-fn add2(a = 1, b): (i32, i32) -> i32 {
-    a + b
-}
-
-fn add2(a: i32 = 1, b) -> i32 {
-    a + b
-}
-
 ```
+The return type can be left off:
+```conical
+fn id(arg1: type1) => {
 
+}
+```
+The body can also be any expression, though if its anything other then a block it requires a semicolon (in the future semicolons may just be required in general).
+```conical
+fn add(a: i32, b: i32) i32 => a + b;
+```
 ### Function Call
 
 Function calls are pretty much standard, with a couple of additions.
@@ -82,16 +73,13 @@ add(1, 2) // -> 3
 One such addition is that you can pass an argument by its name, which is also required to set default arguments:
 ```conical
 add2(2) // -> 3
-add2(a: 4, 2) // -> 6
-add2(a: 4, b: 3) // -> 7
+add2(.a = 4, 2) // -> 6
+add2(.a = 4, .b = 3) // -> 7
 ```
-> **NOTE**
-> The syntax to set a default may change, I am debating on using the `.id = value` or `id: value` syntax for type constructors, and I want everything to be uniform.
-
 ## Blocks
 
 A block is a section of executable code that is scoped together, meaning anything declared in the block is local to that block.
-Blocks can also evaluate to a value, which is done by leaving off the semicolon on an expression.
+Blocks can also evaluate to a value, which is done by leaving off the semicolon on the last expression.
 
 ```conical
 // functions require a block
@@ -101,30 +89,30 @@ fn main() {
         let b = a + 4; // a is accessible since its a parent block
     }
     // b is no longer accessible here
-    let b = {
+    let c = {
         a * 4 + 12
-    }; // b = 16
+    }; // c = 16
 }
 ```
 You can also return a value from a function using the block expression (hence why there wasn't a return keyword in the previous add function examples)
 
 ## Control Flow
 
-Various types of loops are supported, however normal if/else style conditionals are replaced by match expressions as part of an experiment.
+Various types of loops are supported, however normal if/else style conditionals are replaced by match expressions (this is part of a collection of experiments that are being attempted, and may be changed).
 
 ```conical
 let mut c = 1;
-while true { // while loops work like expected
+while true { // while loops work like normal
     c += 1;
 }
 
 // for loops only work on iterators rather than the C style
-for i in range(1, 10) { // range(1, 10) is a range from 1 to 10, meaning i will go through every value from 1 to 10 inclusive
+for i in range(1, 10) { // range(1, 10) is an integer range from 1 to 10, meaning i will go through every value from 1 to 10 inclusive
     // do stuff
 }
 
-// Normal if-style branching is done by matching against true/false
-match (cond) {
+// Normal if-style branching is done by matching a boolean expression against true/false
+match (5 > 10) {
     true => {
     },
     false => {
@@ -136,7 +124,7 @@ Loops cannot yield values, and as such have the type unit
 
 ## Types
 
-The basic struct and enum syntaxes exist and can be used:
+The common struct and enum syntaxes exist and can be used like:
 ```conical
 let Vec2 = type struct {
     x: f32,
@@ -144,20 +132,23 @@ let Vec2 = type struct {
 };
 
 let Direction = type enum {
-    North,
-    South,
-    East,
-    West,
+    .North,
+    .South,
+    .East,
+    .West,
     Exact: u16,
 };
 ```
 However, these things are just syntax sugar.
 
-In conical, all types are treated as sets, these sets essentially describe the exact values a memory location with that type can hold.
+> **NOTE**:
+> enums may be removed in the future since it basically mimics the union syntax
+
+In conical, all types are treated as sets, these sets describe the exact values a memory location with that type can hold.
 
 For example, the most basic type is `unit` which represents a set with no values:
 ``` conical
-let Unit = type .{};
+let unit = type .{};
 ```
 
 A bit of a more interesting type is:
@@ -166,7 +157,7 @@ let u8 = type 0..255;
 ```
 This is a type that can contain the integer values 0 to 255 inclusive.
 The `..` syntax is the range operator, it is just a convenient way to do numeric ranges.
-It is recommended to use ranges whenever possible, as it makes it faster for the type system to do type checking.
+It is recommended to use ranges whenever possible, as it makes it faster for the type system to do type checking. Exclusive ranges are also supported using a `!` on either side of the range, e.g. `type 0!..!255` is (0, 255) and `0..!255` is (0, 255].
 
 You can also of course just use one number like so:
 ```conical
@@ -186,31 +177,28 @@ So conical also supports common set _operations_.
 
 These are: union (`|`), cartesian product (`*`), difference (`-`), and intersection (`&`).
 
-There are also boolean operations that if evaluate to false will cause a compile-time error, and when true will just keep the left side.
+There are also comparison operations which are, subset (`<=`), strict subset (`<`), superset (`>=`), strict superset (`>`), equality (`==`), and set inclusion (`in`).
 
-These are, subset (`<=`), strict subset (`<`), superset (`>=`), strict superset (`>`), equality (`==`), and set inclusion (`in`).
-
-Example:
+You can also embed compile time expressions into types by surrounding it in a block:
 ```conical
-let u32 = type 0..!(math::pow(2, 32)-1);
+let u32 = type 0..!{math.powi(2, 32)-1};
 let Pos = type x: u32 * y: u32;
 
 ```
 
 ## Union
 
-A type union is equivalent to the algebraic enum from before, just that it doesn't require labels for each of the variants (in fact that is what the enum syntax desugars to).
+A type union is equivalent to the algebraic enum from before, just that it doesn't require labels for each of the variants (and is what the enum syntax desugars to).
 
 ## Product
 
-A product is equivalent to a struct.
+A product is equivalent to a struct, however labels are optional.
 
-> **NOTE**
-> Labels may or may not be required in the final version
 
 ## Difference and Intersection
 
 These are as expected, except for the fact that any associated functions on the types being operated on are removed, as these are destructive operations and as such it is impossible (or at least infeasible) to prove that they would work with the existing functions.
+
 
 ## Generics
 
@@ -218,7 +206,7 @@ Generics in conical are only allowed in functions.
 Which means that to implement generic data types, you have to wrap them in a compile-time function.
 This is commonly done with a lambda around the type expression.
 ```conical
-let Option = \$T => type T | null;
+let Option = \$T => type T | .null;
 ```
 
 ## Compile-time Execution
@@ -226,37 +214,50 @@ let Option = \$T => type T | null;
 > **NOTE**
 > The syntax for these features has not yet been finalized
 
-Compile-time functions in conical are functions that when used are evaluated at compile-time.
-As such, they cannot rely on runtime values (unless those values can be lifted to a compile-time context).
-They can also return types.
+Anything that requires knowledge of the results of certain expressions will automatically execute those expressions. For example, if you have an embedded block in a type expression and you use a variable in that expression, that variable will also be "lifted" into a compile-time context and executed.
 
-> **NOTE**
-> There may in the future also be compile-time blocks
+The compile-time executor can do almost anything, however there are certain restrictions:
+1. The majority of I/O operations are disallowed
+2. External functions/values cannot be reliably executed, and as such are disallowed
+3. Anything that depends on runtime-only values, will also be considered runtime-only and as such cannot be executed at compile-time (see [contexts](#contexts))
 
-Macros also run at compile-time. 
-However, unlike compile-time functions they can return _code_ rather then just values.
-They can also take-in code as parameters.
-They also have the restriction that they must be pure, that is they cannot have any side-effects.
-This doesn't mean that they can't rely on values produced via impure compile-time functions however.
-This allows macros to be efficiently cached and evaluated.
-This makes it so that the majority of compile-time functionality that is used is in compile-time functions which can be executed later in the process rather then being required to be executed after parsing.
+Another difference with compile-time execution is that integers are dynamical width and floats use a 512 bit base-10 format that is much more accurate for the most common arithmetic uses. When going from a comptime context to a runtime context/fixed width type, floats are rounded and converted to base-2, and integers are bounds checked (when applicable).
 
-Macros also take-in code via an opaque `Ast` type.
-This type is **_not_** the internal AST, rather it is a type that can be queried and built using builtin compiler functions.
+## Modules and Imports
 
-Macros are not limited to just taking in an AST type, rather they can take in actual values that the compiler then checks.
+Modules in conical are a bit different then other languages, specifically they are value-based rather then based on some kind of declaration modifier like `pub`.
 
-In the future there may also be access to the tokenizer and/or a raw code string.
+Every file can optionally contain a single "module expression" with the form: `mod expr;`, the expression of the module is what the `import` builtin evaluates and returns.
+If there is no module expression in a file it defaults to unit.
+A common way to mimic common module functionality is to use an anonymous composite type literal:
+```conical
+mod .{
+    .foo = foo,
+};
+fn foo() => {}
+fn bar() => {}
+```
+Here, only `foo` is "public" as its included in the module expression, while `bar` is "private".
 
-All of this makes it so that there is no need for an external dependency to be able to parse conical code in a macro (which is a big problem in Rust), while also keeping things that are related to code transformation performant.
+To import it (if the above was in a file called `example.cnl`):
+```conical
+let example = import("exampl.cnl");
 
+fn main() => {
+    example.foo();
+    example.bar(); //Error: no such field `bar` in example
+}
+```
+
+In the future I may add syntax sugar of some kind to make constructing module expressions a little less verbose.
+
+I may also add something like an `include` builtin that essentially constructs the module expression by treating every declaration as apart of it (i.e. "publicly" including everything in that file).
 
 # Semantics
 
 ## Memory Slots
-
-> **NOTE** This section will likely become out of date as the system evolves
-> I will try to keep it up-to-date as much as possible.
+<details>
+<summary>This content is out-of-date but is kept for reference reasons</summary>
 
 All data in Conical is internally represented using the concept of a _memory slot_.
 A memory slot is an abstract location in memory that data is stored, it has 3 different attributes: value set, associated set, and a layout.
@@ -265,8 +266,6 @@ The value set is analogous to other languages' types.
 It is the set of values that this slot can store.
 It could in-theory be generalized to be the set of _bit-patterns_ that this slot can have, but the "types" of values is retained to help with correctness and to be able to pass them to the backend (as for example, different backends support different floating point representations).
 
-<details>
-<summary>This content is out-of-date but is kept for reference reasons</summary>
 The meta set is a compile-time only set of usage constraints. 
 It can hold arbitrary values, however the compiler has some builtin values that it automatically adds to types as it does semantic analysis.
 For example, the `mutable` builtin is added when a slot gets mutated in any way. 
@@ -294,7 +293,6 @@ The best way would be to find an equation that solves all of the needed semantic
 
 In-addition to usage rules, the set will also contain lifetime information.
 How this will be done is still being worked on.
-</details>
 
 <details>
 <summary>This content is out-of-date but is kept for reference reasons</summary>
@@ -310,43 +308,95 @@ The last attribute on memory slots is the set of functions that are associated w
 This is a separate set to keep the meta-set distinct.
 It also does not effect the value set, all of the functions are lifted to the global scope and all references to them are replaced with those functions.
 This can also be used to add value declaration that is interned and static and associated with a type.
+</details>
 
 ## Resource Management
 
-Automatic resource management is done via 'relevant' types and move semantics. 
-Relevant types are types that are guaranteed to be used _at least_ once. This is a relaxation of the requirements of linear/affine types in that it allows for more than just one use.
-
-A move modifier 'moves' the lifetime of a value to whatever binding its modifying; preventing any further use of any instances or references to said value.
-
-Combining these two mechanisms, allows certain patterns to arise that mimic many other language's approaches to resource management.
-
-For example, take an allocator's 'new' function:
+Automatic resource management is done via a combination of multiple mechanisms enabled via usage attributes added via the `Type` builtin function. This function takes in a `type` and optional additional configuration. One of those fields in the config is `max_uses` (may not reflect the actual name), and tells the compiler how many uses to allow for something marked with that type. A use is defined as any reference to a value, whether by a variable name or some other mechanism, _after_ construction. As such this: 
 ```conical
-let Allocator = type ... with impl {
-    fn new(self, T): (&mut Self, type) -> TrackedPtr(T) { ... }
+let a: Foo = .{ .x = 1, .y = 2 };
+```
+would have "0" uses.
+
+Another field is `min_uses` which is the opposite of `max_uses` in that it tells the compiler how many times a value _must_ be used. The full check then is `min_uses <= uses <= max_uses`. This allows for various common patterns, as well as unique ones. For example, setting `min_uses` to `0` (or keeping it as the default) and setting `max_uses` to `1` mimics the common pattern of "affine" types, and setting `min_uses` and `max_uses` to `1` is equivalent to linear types.
+
+A common pattern in the standard library (eventually), is setting `min_uses` to `1` and `max_uses` to `.unlimited` (again not indicative of the actual name, its the default value of `max_uses` that indicates that there is no upper bound), this mimics a somewhat uncommon pattern called "relevant" types. What this means, in simpler terms, is that this value must be used at _least_ once, it can't just be constructed and ignored. 
+
+Another mechanism is the "move" binding modifier. If a binding is marked as `move` it means that any variable names in the expression of that binding are "moved" into this one and can no longer be used afterwards. 
+
+> **NOTE**:
+> Its likely that 'move' will be moved to a operator / parameter modifier rather then a general binding modifier.
+
+With these two mechanisms, a form of automatic resource management can be achieved.
+```conical
+let Allocator = type ... with 
+    Type((type free: fn (self: &mut Self, move ref: ptr) := \(self, ref) => { ... }), .{ .min_uses = 1 })
+    * impl {
+    fn new(self: &mut Self, size: usize) ptr => {...}
 };
 ```
-and a TrackedPtr type
+walking through this example, we first have `let Allocator = type ...` which is declaring a variable `Allocator` and assigning it with a type `type ...`, we just use `...` to indicate left-out details, its not actual syntax. Next we have the `with` block, and a call to `Type`, the first argument seems a little complicated, all its doing is creating a new type expression with a label `free` thats type is the function that takes in a mutable reference to `Allocator` and a pointer, the main thing here to pay attention to is the `move` in front of `ref`, this means that whatever you pass into this function for `ref` will be moved into the function, and as such is no longer accessible outside that function. The `:= \(self, ref) => {...}` is just assigning a default value of a lambda (this is essentially what impl blocks desugar to), lastly the `, .{ .min_uses = 1 }` means that the `free` function must be used at least once.
+
+An example of using this:
 ```conical
-let TrackedPtr = \$T => type ref: &T with impl {
-    rel free(move self, allocator): (Self, Allocator) {
-        allocator.free(self);
-    }
-};
+let mut alloc: Allocator = .{ ... };
+let p = alloc.new(4);
 ```
+here we have a mutable instance of `Allocator`, and we allocate the pointer `p` using it. However, this won't compile as it currently is, as `Allocator.free` has that requirement that must be used at least once. Thus:
+```conical
+let mut alloc: Allocator = .{ ... };
+let p = alloc.new(4);
+//... Use p
+alloc.free(p);
+```
+Which satisfies the usage requirements. There is one more thing that the compiler is proving that isn't shown in this program, if we try to use `p` after the call to `alloc.free`:
+```conical
+let mut alloc: Allocator = .{ ... };
+let p = alloc.new(4);
+//... Use p
+alloc.free(p);
+foo(p);
+```
+It will no longer compile, this is because free's `ref` parameter was marked as move, as such `p` was moved into free, but we still try to access `p` after the fact, which is invalid.
 
-Since the 'free' function on 'TrackedPtr' is marked as relevant, it is required to be used sometime within the pointer's lifetime. 
-And since 'self' is marked as 'move' it will not be able to be used after the call to free (preventing use-after-frees and double-frees).
+All-in-all, while this isn't 100% perfect, these mechanisms will catch the majority of bugs related to resources.
 
-Additionally, since there are no automatic destructors, it is up to the programmer's discretion of _when_ to free the resource, which can lead to higher performance by not holding on to large amounts of memory.
+## Contexts
+
+> **NOTE**:
+> Contexts are still being designed and will change
+
+While type expressions, and their dependencies, are implicitly executed at compile time, there is also the ability to explicitly designate something as a certain context.
+There are two main builtin attributes that drive the context system (names subject to change) `@context` and `@reqctx`. `@context` is responsible for moving _into_ a new context - e.g. moving from a runtime context to a compile-time context. `@reqctx` is responsible for asserting that the _surrounding_ context matches the expected one. 
+
+Custom contexts are created using the `Context` type in the core library, and contain various information including: 
+
+- The allow (or deny) list of what _values_ can be used in this context (values here include types)
+
+- Whether or not to evaluate the marked item (this requires that the context's allow list does not include anything not in comptime's)
+
+- The _target_ for the item to be compiled to
+
+    - Note that this may not actually be included, but if it is its the mechanism to perform split-compilation
+
+Everything defaults to the `runtime` context, except type expressions which default to `comptime`. 
+
+There are still some things that need to be resolved/determined before this mechanism can be added:
+
+- The rules for "subcontexts" or contexts in other contexts
+- The rules for moving between contexts
+
+This may also lead to a generalization of "code" itself. In that compiled artifacts could theoretically be first-class citizens. So, for example, a SPIR-V context could compile to SPIR-V and then return that compiled binary "blob" which then can be passed into a dispatcher that essentially just takes it in as bytes. This would take a lot of design work though, especially how to design it in a way that doesn't completely break cache-ability.
+
 
 ## Compiler Guarantees 
 
-The way that the compiler guarantees that value sets are upheld is by making _everything_ happen via intrinsics.
+The way that the compiler guarantees that value sets are upheld is by making almost _everything_ happen via intrinsics.
 All functional operators are de-sugared into associated function calls (operator overloading).
 And, in those associated functions the actual operation is preformed via a call to a compiler intrinsic.
 As such, the only locations that the contract could be violated are intrinsics (which the compiler controls) and external functions.
 
+There are exceptions to this, such as the (de)reference operators, but for most things there is no default functionality.
 
 ## Inference
 
@@ -378,4 +428,4 @@ add(5, b);
 Where b can _only_ be assigned to a. Assigning it to anything else, like `5`, would be a type error since `%a` is the _exact_ set `a` and has no subset relation with any other type.
 Also notice that b can still be used like a normal value, it just can't be initialized to anything other than `a`.
 
-This would be interesting, as it could allow for things like bounds checking at compile time even when the bounds are runtime only. 
+This would be interesting, as it could allow for things like bounds checking at compile time even when the bounds are runtime only, and without requiring the programmer to manually add checks. 

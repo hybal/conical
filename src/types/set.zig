@@ -14,12 +14,10 @@ pub const Set = union(enum) {
     empty,
     anyint,
     anyfloat,
-    universal,
+    universal, //anytype
     ptr,
     @"type",
-    relevant: *Set,
     finite: []const Value,
-
     label: struct {
         name: InternId,
         value: *Set,
@@ -33,7 +31,6 @@ pub const Set = union(enum) {
         right: *Set,
     },
     associative: []const Set,
-
     default: struct {
         set: *Set,
         expr: Value,
@@ -108,6 +105,21 @@ pub const Set = union(enum) {
             },
         }
         return out;
+    }
+
+    pub fn has_label(self: *const @This(), label: common.intern.InternId) bool {
+        return self.get_label(label) != null;
+    }
+
+    pub fn get_label(self: *const @This(), label: common.intern.InternId) ?*Set {
+        if (self.* == .associative) {
+            for (self.associative) |assoc| {
+                if (assoc == .label and assoc.label.name == label) {
+                    return assoc.label.value;
+                }
+            }
+        }
+        return null;
     }
 
     pub fn compare(self: *const @This(), other: *const @This()) SetOrder {
@@ -435,6 +447,7 @@ pub const IRange = struct {
 };
 
 const EPSILON = 0.00000000001;
+//FIXME: Update logic to actual Float functions
 pub const FRange = struct {
     start: Float,
     end: Float,

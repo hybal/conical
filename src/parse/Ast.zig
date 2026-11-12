@@ -1184,15 +1184,15 @@ fn TransformFieldType(comptime T: type) type {
 fn TransformAst(comptime S: type) type {
     const info = @typeInfo(S).@"struct";
 
-    var new_fields_names: [info.fields.len][]const u8 = undefined;
-    var new_fields_types: [info.fields.len]type = undefined;
+    var new_fields_names: [info.field_names.len][]const u8 = undefined;
+    var new_fields_types: [info.field_types.len]type = undefined;
 
-    inline for (info.fields, 0..) |field, i| {
-        new_fields_names[i] = field.name;
-        if (std.mem.eql(u8, field.name, "program")) {
+    inline for (info.field_names, info.field_types, 0..) |name, ty, i| {
+        new_fields_names[i] = name;
+        if (std.mem.eql(u8, name, "program")) {
             new_fields_types[i] = ?Program;
         } else {
-            new_fields_types[i] = TransformFieldType(field.@"type");
+            new_fields_types[i] = TransformFieldType(ty);
         }
     }
 
@@ -1214,11 +1214,11 @@ fn _AstBuilder() type {
         allocator: std.mem.Allocator,
         pub fn init(allocator: std.mem.Allocator) @This() {
             var out: Base = undefined;
-            inline for (@typeInfo(Base).@"struct".fields) |field| {
-                if (comptime std.mem.eql(u8, field.name, "program")) {
-                    @field(out, field.name) = null;
+            inline for (@typeInfo(Base).@"struct".field_names) |field| {
+                if (comptime std.mem.eql(u8, field, "program")) {
+                    @field(out, field) = null;
                 } else {
-                    @field(out, field.name) = .empty;
+                    @field(out, field) = .empty;
                 }
             }
             return .{ .Self = out, .allocator = allocator, };
