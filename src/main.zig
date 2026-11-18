@@ -5,7 +5,7 @@ const lex = @import("lex");
 const parse = @import("parse");
 const hir = @import("hir");
 const types = @import("types");
-//const tir = @import("tir");
+const tir = @import("tir");
 //const sets = @import("types").set;
 //const mir = @import("mir");
 //const sema = @import("sema");
@@ -39,7 +39,8 @@ pub fn main(init: std.process.Init) !u8 {
     };
     std.log.debug("{f}\n", .{ast.printer(&ctx, buffer)});
 
-    std.log.info("{}\n", .{@sizeOf(types.set.Set)});
+    std.log.info("{}\n", .{@sizeOf(tir.Tir.Instr)});
+
 
 
  //   var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);

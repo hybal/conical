@@ -255,6 +255,7 @@ I may also add something like an `include` builtin that essentially constructs t
 
 # Semantics
 
+
 ## Memory Slots
 <details>
 <summary>This content is out-of-date but is kept for reference reasons</summary>
@@ -428,4 +429,38 @@ add(5, b);
 Where b can _only_ be assigned to a. Assigning it to anything else, like `5`, would be a type error since `%a` is the _exact_ set `a` and has no subset relation with any other type.
 Also notice that b can still be used like a normal value, it just can't be initialized to anything other than `a`.
 
-This would be interesting, as it could allow for things like bounds checking at compile time even when the bounds are runtime only, and without requiring the programmer to manually add checks. 
+This would be interesting, as it could allow for things like bounds checking at compile time even when the bounds are runtime only, and without requiring the programmer to manually add said checks. 
+
+Another way to think about this is as a form of provenance encoding. `%a` refers to the provenance of `a` and restricts all values of that type to having the same provenance.
+
+## Capability System
+
+The goal of the capability system is to allow for checking at both compile-time and runtime whether a specific functionality is supported for the current target/context. An example of a compile-time capability are most OS-specific functions (e.g. files, network, etc.). An example of a runtime capability is what specific SIMD instructions that the current cpu supports (this is mostly relevant to x86). Either way we want to be able to require that the programmer to explicitly perform these checks, while still allowing the compiler to remove them and still making it ergonomic.
+
+One of the ways to do this is by using dependent variables, this way certain checks are performed via calling functions that return data plus the dependent variable type. For example,
+
+```conical
+mod .{
+    .check_capability = check_capability,
+    .perform_action = perform_action,
+};
+let a = .{};
+fn check_capability() bool * %a => {
+    if (condition) {
+        return .{true, a};
+    } else (condition) {
+        return .{false, a};
+    }
+}
+
+fn perform_action(token: %a) => {
+    //Do whatever
+}
+```
+
+Walking through it, we first declare the variable `a` that is just a unit value (the actual value doesn't really matter it only matters that it comes from `a`), and then we have the function that actually checks for whatever functionality we want. This functions returns a product of `bool` and the dependent variable type `%a`, and internally the condition is checked, and we return true/false and `a`.
+
+Then we have a function that performs some capability-filtered functionality, which takes in as a parameter the dependent value of a. This makes it so that its impossible to call perform_action without first calling check_capability. It also makes it so that you really only have to perform the check once, and then just pass around the value returned by check_capability.
+
+
+

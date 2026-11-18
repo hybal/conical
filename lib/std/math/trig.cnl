@@ -1,0 +1,67 @@
+mod .{
+    .cos = cos,
+};
+let math = import("./math.cnl");
+let ops = import("core").operators;
+
+let DEFAULT_TOLERANCE = 0.0000000001;
+
+fn cos(
+    $T: T <= ops.ArithI, 
+    theta: T,
+    tolerance: anyfloat := DEFAULT_TOLERANCE,
+) T => {
+    let mut x: T = theta;
+    while x > math.PI {
+        x = x - math.TAU;
+    }
+    while x < -math.PI {
+        x = x + math.TAU; 
+    }
+    let mut result: T = 0;
+
+    let term: T = 0;
+    let sign: 1 | -1 = 1;
+    let power: u32 = 0;
+    @inline()
+    while math.abs(term) > tolerance {
+        result = result + ( sign * term );
+
+        power = power + 2;
+        term = term * (x * x) / (power * (power - 1));
+        sign = sign * -1;
+    }
+    result
+}
+
+fn arctan(
+    $T: T <= ops.ArithI,
+    x: T,
+    tolerance: anyfloat := DEFAULT_TOLERANCE,
+) T => {
+    //TODO: Implement
+}
+
+fn arctan2(
+    $T: T <= ops.ArithI,
+    y: T,
+    x: T,
+    tolerance: anyfloat := DEFAULT_TOLERANCE,
+) T => {
+    match x {
+        0.0!.._ => |x| return arctan(y / x),
+        _..!0.0 => |x| {
+            match y {
+                0.0.._ => |y| return arctan(y / x) + math.PI,
+                _ => |y| return arctan(y / x) - math.PI
+            }
+        }
+        0.0 => |x| {
+            match (y) {
+                0.0!.._ => |y| return math.PI / 2,
+                _..!0.0 => |y| return -(math.PI / 2),
+                _ => return 0.0,
+            }
+        }
+    }
+}

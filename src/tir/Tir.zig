@@ -6,16 +6,14 @@ const diag = @import("diagnostics");
 
 
 
-pub const InstrKind = enum {
+pub const InstrKind = enum(u8) {
     ///(errorid): represents an incorrect portion of the program
     poison,
     ///(constantid): reference to a constant in the constant array
     constant,
     ///(compoundid): reference to a compound initializer, also constructs it
     compound,
-    ///(): creates a new memory "slot" for data
-    slot,
-    ///(instrid): loads data from a slot
+    ///(instrid): loads data from a pointer
     load,
     ///(instrid): stores data to a slot
     store,
@@ -88,8 +86,10 @@ pub const InstrKind = enum {
     cast,
     ///(instrid, instrid | internid): field access operation, either with a identifier or a constant integer
     access,
-    ///(instrid, argid): a function call, argid is a reference to an arguments array
+    ///(functionid, argid): a function call, argid is a reference to an arguments array
     call,
+    ///(instrid, argid): a dynamic function call
+    dyncall,
     ///(instrid, instrid): 
     match,
     ///(blockid): an unconditional jump
@@ -100,9 +100,13 @@ pub const InstrKind = enum {
     nbranch,
     ///(?instrid): yields control back to the previous block, with an optional value
     yield,
+
+    pub fn format(self: @This(), w: *std.Io.Writer) !void {
+        try w.print("{s}", .{@tagName(self)});
+    }
 };
 
-pub const InstrArg = packed union {
+pub const InstrArg = union(enum) {
     instr: InstrId,
     arg: ArgId,
     id: common.intern.InternId,
@@ -110,11 +114,12 @@ pub const InstrArg = packed union {
     constant: ConstantId,
     compound: CompoundId,
     err: diag.ErrorId,
+    none,
 };
 
 pub const Instr = struct {
     kind: InstrKind,
-    args: [3]?InstrArg,
+    args: [2]InstrArg,
 };
 
 pub const InstrId = usize;
@@ -151,7 +156,7 @@ pub const Constant = union(enum) {
     float: common.numbers.Float,
     @"bool": bool,
     symbol: common.intern.InternId,
-    string: common.intern.InternId,
+    function: FunctionId,
     discard,
 };
 
@@ -183,6 +188,34 @@ pub const Tir = struct {
 
     pub fn get_instr(self: *@This(), instrid: InstrId) Instr {
         return self.instrs[instrid];
+    }
+
+    pub fn get_constant(self: *@This(), id: ConstantId) Constant {
+        return self.constants[id];
+    }
+
+    pub fn get_compound(self: *@This(), id: CompoundId) Compound {
+        return self.compounds[id];
+    }
+
+    pub fn get_args(self: *@This(), id: ArgId) ArgList {
+        return self.args[id];
+    }
+
+    pub fn get_block(self: *@This(), id: BlockId) Block {
+        return self.blocks[id];
+    }
+
+    pub fn get_function(self: *@This(), id: FunctionId) Function {
+        return self.functions[id];
+    }
+
+    pub fn get_mod_expr(self: *@This()) ?InstrId {
+        return self.mod_expr;
+    }
+
+    pub fn get_instr_span(self: *@This(), id: Instr) common.Span {
+        return self.span_table.get(id).?;
     }
 };
 

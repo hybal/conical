@@ -17,7 +17,7 @@ pub const Set = union(enum) {
     universal, //anytype
     ptr,
     @"type",
-    finite: []const Value,
+    finite: Value,
     label: struct {
         name: InternId,
         value: *Set,
@@ -43,11 +43,9 @@ pub const Set = union(enum) {
         return .empty;
     }
 
-    pub fn initScalar(allocator: std.mem.Allocator, value: Value) !Set {
-        var arr: []Value = try allocator.alloc(Value, 1);
-        arr[0] = value;
+    pub fn initScalar(value: Value) !Set {
         return .{
-            .finite = arr,
+            .finite = value,
         };
     }
 
@@ -78,8 +76,7 @@ pub const Set = union(enum) {
     pub fn clone(self: *const @This(), allocator: std.mem.Allocator) !@This() {
         var out: @This() = undefined;
         switch (self.*) {
-            .empty, .anyint, .anyfloat, .universal, .ptr => out = self.* ,
-            .finite => |v| out = .{ .finite = try allocator.dupe(Value, v)},
+            .empty, .anyint, .anyfloat, .universal, .ptr, .finite => out = self.* ,
             .product => |v| out = .{ .product = try allocator.dupe(Set, v) },
             .@"union" => |v| out = .{ .@"union" = try allocator.dupe(Set, v) },
             .intersection => |v| out = .{ .intersection = try allocator.dupe(Set, v) },
@@ -122,6 +119,13 @@ pub const Set = union(enum) {
         return null;
     }
 
+    pub fn get_default(self: *const @This()) ?Value {
+        if (self.* == .default) {
+            return self.default.expr;
+        }
+        return null;
+    }
+
     pub fn compare(self: *const @This(), other: *const @This()) SetOrder {
         switch (self.*) {
             .empty => {
@@ -150,9 +154,7 @@ pub const Set = union(enum) {
                 return .superset;
             },
             .finite => |vs| {
-                for (vs) |v| {
-                    if (!other.membership(v)) return .superset;
-                }
+                if (!other.membership(vs)) return .superset;
                 return .subset;
             },
             .@"union" => |vs| {
@@ -202,10 +204,8 @@ pub const Set = union(enum) {
                 return false;
             },
             .finite => |vs| {
-                for (vs) |v| {
-                    if (v.equal(&val)) {
-                        return true;
-                    }
+                if (vs.equal(&val)) {
+                    return true;
                 }
                 return false;
             },

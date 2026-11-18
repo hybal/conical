@@ -268,6 +268,8 @@ pub fn lower_loop(self: *@This(), hirnode: HirNodeId) !InstrId {
     std.debug.assert(self.tree.get(hirnode).@"0" == .loop);
     const hir_node: *hir.Loop = @alignCast(@ptrCast(self.tree.get(hirnode).@"1"));
     const span = self.tree.get_span(hirnode);
+    _ = hir_node;
+    _ = span;
 
 }
 

@@ -9,7 +9,6 @@ mod .{
     .LN10 = LN10,
     .LN2 = LN2,
     .SQRT2 = SQRT2,
-    .cos = cos,
     .abs = abs,
 };
 
@@ -65,30 +64,3 @@ fn abs(
     }
 }
 
-fn cos(
-    $T: T <= ops.ArithFloatI, 
-    theta: T,
-    tolerance: anyfloat := 0.0000000001,
-) T => {
-    let mut x: T = theta;
-    while x > PI {
-        x = x - TAU;
-    }
-    while x < -PI {
-        x = x + TAU; 
-    }
-    let mut result: T = 0;
-
-    let term: T = 0;
-    let sign: 1 | -1 = 1;
-    let power: int.u32 = 0;
-    @inlin()
-    while abs(term) > tolerance {
-        result = result + ( sign * term );
-
-        power = power + 2;
-        term = term * (x * x) / (power * (power - 1));
-        sign = sign * -1;
-    }
-    result
-}

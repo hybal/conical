@@ -187,7 +187,7 @@ fn Int(a: comptime_int, b: comptime_int) type => {
     }
 
     let div_range = type {div_start}..{div_end};
-    let mod_range = type 0..{b-1};
+    let rem_range = type 0..{b-1};
 
     let negate_start = -a;
     let negate_end = -b;
@@ -234,6 +234,11 @@ fn Int(a: comptime_int, b: comptime_int) type => {
         fn __operator_divide(a: range, b: (range - 0)) div_range => {
             let out = intrins.int_divide(a, b);
             unchecked_cast(div_range, out)
+        }
+
+        fn __operator_remainder(a: range, b: (range - 0)) rem_range => {
+            let out = intrins.int_remainder(a, b);
+            unchecked_cast(rem_range, out)
         }
 
         fn __operator_negate(a: range) negate_range => {

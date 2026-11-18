@@ -1,0 +1,345 @@
+mod .{
+    .Vec2T = Vec2T,
+    .Vec2 = Vec2,
+    .Vec2w = Vec2w,
+    .Vec2i = Vec2i,
+    .Vec2wi = Vec2wi,
+};
+
+let math = import("./math.cnl");
+
+let Vec2 = Vec2T(f32);
+let Vec2w = Vec2T(f64);
+let Vec2i = Vec2T(u32t);
+let Vec2wi = Vec2T(u64t);
+
+let Vec2T = \$T => type struct {
+    x: T,
+    y: T,
+} with impl {
+    fn add(self: Self, other: Self) Self => {
+        .{
+            .x = self.x + other.x,
+            .y = self.y + other.y
+        }
+    }
+
+    fn subtract(self: Self, other: Self) Self => {
+        .{
+            .x = self.x - other.x,
+            .y = self.y - other.y,
+        }
+    }
+
+    fn swizzle(self: Self, pattern: (.x | .y) * (.x | .y)) Self => {
+        .{
+            .x = match (pattern.0) {
+                .x => self.x,
+                .y => self.y,
+            },
+            .y = match (pattern.1) {
+                .x => self.x,
+                .y => self.y
+            },
+        }
+    }
+
+    fn dot(self: Self, other: Self) T => {
+        (self.x * other.x) + (self.y * other.y)
+    }
+
+    fn cross(self: Self, other: Self) T => {
+        (self.x * other.y) - (self.y * other.x)
+    }
+
+    fn project_onto(self: Self, other: Self) Self => {
+        let p = self.dot(other);
+        let mag2 = self.magnitude2();
+        other.scale(p * mag2)
+    }
+
+    fn magnitude(self: Self) T => {
+        let inner = (self.x * self.x) + (self.y * self.y);
+        math.sqrtT(T, inner)
+    }
+
+    fn angle(self: Self) T => {
+        math.arctan2(self.y, self.x);
+    }
+
+    fn magnitude2(self: Self) T => {
+        (self.x * self.x) + (self.y * self.y)
+    }
+
+    fn scale(self: Self, scalar: T) Self => {
+        .{
+            .x = self.x * scalar,
+            .y = self.y * scalar,
+        }
+    }
+
+    fn divide(self: Self, scalar: T) Self => {
+        .{
+            .x = self.x / scalar,
+            .y = self.y / scalar,
+        }
+    }
+
+
+    fn negate(self: Self) Self => {
+        .{
+            .x = -self.x,
+            .y = -self.y
+        }
+    }
+
+    fn unit(self: Self) Self => {
+        let mag = self.magnitude();
+        self.divide(mag)
+    }
+};
+
+let Vec3 = Vec3T(f32);
+let Vec3w = Vec3T(f64);
+let Vec3i = Vec3T(u32t);
+let Vec3wi = Vec3T(u64t);
+
+let Vec3T = \$T => type struct {
+    x: T,
+    y: T,
+    z: T
+} with impl {
+    fn add(self: Self, other: Self) Self => {
+        .{
+            .x = self.x + other.x,
+            .y = self.y + other.y,
+            .z = self.z + other.z,
+        }
+    }
+
+    fn subtract(self: Self, other: Self) Self => {
+        .{
+            .x = self.x - other.x,
+            .y = self.y - other.y,
+            .z = self.z - other.z
+        }
+    }
+
+    fn swizzle(self: Self, pattern: (.x | .y | .z) * (.x | .y | .z)) Self => {
+        .{
+            .x = match (pattern.0) {
+                .x => self.x,
+                .y => self.y,
+                .z => self.z,
+            },
+            .y = match (pattern.1) {
+                .x => self.x,
+                .y => self.y,
+                .z => self.z,
+            },
+            .z = match (pattern.2) {
+                .x => self.x,
+                .y => self.y,
+                .z => self.z,
+            },
+
+        }
+    }
+
+    fn dot(self: Self, other: Self) T => {
+        (self.x * other.x) + (self.y * other.y) + (self.z * other.z)
+    }
+
+    fn cross(self: Self, other: Self) Self => {
+        .{
+            .x = (self.y * other.z) - (self.z * other.y),
+            .y = (self.z * other.x) - (self.x * other.z),
+            .z = (self.x * other.y) - (self.y * other.x)
+        }
+    }
+
+    fn project_onto(self: Self, other: Self) Self => {
+        let p = self.dot(other);
+        let mag2 = self.magnitude2();
+        other.scale(p / mag2)
+    }
+
+    fn magnitude(self: Self) T => {
+        let inner = (self.x * self.x) + (self.y * self.y) + (self.z * self.z);
+        math.sqrtT(T, inner)
+    }
+
+    fn magnitude2(self: Self) T => {
+        (self.x * self.x) + (self.y * self.y) + (self.z * self.z)
+    }
+
+    fn scale(self: Self, scalar: T) Self => {
+        .{
+            .x = self.x * scalar,
+            .y = self.y * scalar,
+            .z = self.z * scalar,
+        }
+    }
+
+    fn divide(self: Self, scalar: T) Self => {
+        .{
+            .x = self.x / scalar,
+            .y = self.y / scalar,
+            .z = self.z / scalar,
+        }
+    }
+
+
+    fn negate(self: Self) Self => {
+        .{
+            .x = -self.x,
+            .y = -self.y,
+            .z = -self.z,
+        }
+    }
+
+    fn unit(self: Self) Self => {
+        let mag = self.magnitude();
+        self.divide(mag)
+    }
+};
+
+let Vec4 = Vec4T(f32);
+let Vec4w = Vec4T(f64);
+let Vec4i = Vec4T(u32t);
+let Vec4wi = Vec4T(u64t);
+
+let Quaternion = Vec4;
+let Quaternionw = Vec4w;
+
+
+let Vec4T = \$T => type struct {
+    x: T,
+    y: T,
+    z: T,
+    w: T,
+} with impl {
+    fn add(self: Self, other: Self) Self => {
+        .{
+            .x = self.x + other.x,
+            .y = self.y + other.y,
+            .z = self.z + other.z,
+            .w = self.w + other.w,
+        }
+    }
+
+    fn subtract(self: Self, other: Self) Self => {
+        .{
+            .x = self.x - other.x,
+            .y = self.y - other.y,
+            .z = self.z - other.z,
+            .w = self.w - other.w,
+        }
+    }
+
+    fn swizzle(self: Self, pattern: (.x | .y | .z | .w) * (.x | .y | .z | .w)) Self => {
+        .{
+            .x = match pattern.0 {
+                .x => self.x,
+                .y => self.y,
+                .z => self.z,
+                .w => self.w,
+            },
+            .y = match pattern.1 {
+                .x => self.x,
+                .y => self.y,
+                .z => self.z,
+                .w => self.w,
+            },
+            .z = match pattern.2 {
+                .x => self.x,
+                .y => self.y,
+                .z => self.z,
+                .w => self.w
+            },
+            .w = match pattern.3 {
+                .x => self.x,
+                .y => self.y,
+                .z => self.z,
+                .w => self.w
+            }
+
+        }
+    }
+
+    fn dot(self: Self, other: Self) T => {
+        (self.x * other.x) + (self.y * other.y) + (self.z * other.z)
+    }
+
+    fn cross3(u: Self, v: Self, w: Self) Self => {
+        .{
+            .x = u.y*(v.z*w.w - v.w*w.z) - u.z*(v.y*w.w - v.w*w.y) + u.w*(v.y*w.z - v.z*w.y),
+            .y = -(u.x*(v.z*w.w - v.w*w.z) - u.z*(v.x*w.w - v.w*w.x) + u.w*(v.x*w.z-v.z*w.x)),
+            .z = u.x*(v.y*w.w-v.w*w.y) - u.y*(v.x*w.w - v.w*w.x) + u.w*(v.x*w.y - v.y*w.x),
+            .w = -(u.x*(v.y*w.z-v.z*w.y) - u.y*(v.x*w.z-v.z*w.x) + u.z*(v.x*w.y-v.y*w.x)),
+        }
+    }
+
+    fn quatmul(self: Self, other: Self) Self => {
+        .x = (self.w * other.w) - (self.x * other.x) - (self.y * other.y) - (self.z * other.z),
+        .y = (self.w * other.x) + (self.x * other.w) + (self.y * other.z) - (self.z * other.y),
+        .z = (self.w * other.y) - (self.x * other.z) + (self.y * other.w) + (self.z * other.x),
+        .w = (self.w * other.z) + (self.x * other.y) - (self.y * other.x) + (self.z * other.w),
+    }
+    
+    fn to_vec3(self: Self) Vec3T(T) => {
+        .{
+            .x = self.x / self.w,
+            .y = self.y / self.w,
+            .z = self.z / self.w,
+        }
+    }
+
+    fn project_onto(self: Self, other: Self) Self => {
+        let p = self.dot(other);
+        let mag2 = self.magnitude2();
+        other.scale(p * mag2)
+    }
+
+    fn magnitude(self: Self) T => {
+        let inner = (self.x * self.x) + (self.y * self.y) + (self.z * self.z) * (self.w * self.w);
+        math.sqrtT(T, inner)
+    }
+
+    fn magnitude2(self: Self) T => {
+        (self.x * self.x) + (self.y * self.y) + (self.z * self.z) + (self.w * self.w)
+    }
+
+    fn scale(self: Self, scalar: T) Self => {
+        .{
+            .x = self.x * scalar,
+            .y = self.y * scalar,
+            .z = self.z * scalar,
+            .w = self.w * scalar,
+        }
+    }
+
+    fn divide(self: Self, scalar: T) Self => {
+        .{
+            .x = self.x / scalar,
+            .y = self.y / scalar,
+            .z = self.z / scalar,
+            .w = self.w / scalar,
+        }
+    }
+
+
+    fn negate(self: Self) Self => {
+        .{
+            .x = -self.x,
+            .y = -self.y,
+            .z = -self.z,
+            .w = -self.w,
+        }
+    }
+
+    fn unit(self: Self) Self => {
+        let mag = self.magnitude();
+        self.divide(mag)
+    }
+};
