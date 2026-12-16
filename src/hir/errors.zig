@@ -12,8 +12,8 @@ const SemanticErrorKind = enum(u16) {
 
 comptime {
     const info = @typeInfo(SemanticErrorKind).@"enum";
-    for (info.fields) |field| {
-        if (field.value > diag.SEMANTIC_ERROR_RANGE.@"1") {
+    for (info.field_values) |field| {
+        if (field > diag.SEMANTIC_ERROR_RANGE.@"1") {
             @compileError("A field in SemanticErrorKind exceeds the allowed limit");
         }
     }

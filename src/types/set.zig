@@ -1,6 +1,7 @@
 const std = @import("std");
 const common = @import("common");
 const Closure = @import("./closure.zig").Closure;
+const Type = @import("./type.zig").Type;
 
 const Symbol = common.intern.InternId;
 
@@ -15,7 +16,7 @@ pub const Set = union(enum) {
     anyint,
     anyfloat,
     universal, //anytype
-    ptr,
+    ref: *Set,
     @"type",
     finite: Value,
     label: struct {
@@ -23,14 +24,14 @@ pub const Set = union(enum) {
         value: *Set,
     },
 
-    product: []const Set,
-    @"union": []const Set,
-    intersection: []const Set,
+    product: []Set,
+    @"union": []Set,
+    intersection: []Set,
     difference: struct {
         left: *Set,
         right: *Set,
     },
-    associative: []const Set,
+    associative: []Set,
     default: struct {
         set: *Set,
         expr: Value,
@@ -61,22 +62,21 @@ pub const Set = union(enum) {
         };
     }
 
-    pub fn initSpecial(value: enum { anyint, anyfloat, universal, ptr, @"type" }) Set {
+    pub fn initSpecial(value: enum { anyint, anyfloat, universal, @"type" }) Set {
         const out: Set = switch (value) {
             .anyint => .anyint,
             .anyfloat => .anyfloat,
             .universal => .universal,
-            .ptr => .ptr,
             .@"type" => .@"type",
         };
         return out;
     }
-
+    
 
     pub fn clone(self: *const @This(), allocator: std.mem.Allocator) !@This() {
         var out: @This() = undefined;
         switch (self.*) {
-            .empty, .anyint, .anyfloat, .universal, .ptr, .finite => out = self.* ,
+            .empty, .anyint, .anyfloat, .universal, .finite => out = self.* ,
             .product => |v| out = .{ .product = try allocator.dupe(Set, v) },
             .@"union" => |v| out = .{ .@"union" = try allocator.dupe(Set, v) },
             .intersection => |v| out = .{ .intersection = try allocator.dupe(Set, v) },
@@ -94,10 +94,11 @@ pub const Set = union(enum) {
                 }};
             },
             .@"type" => out = .@"type",
+            .ref => |v| out = .{ .ref = try common.createWith(allocator, try v.clone(allocator)) },
             .default => |d| {
                 out = .{ .default = .{
-                    .expr = d.value,
-                    .set = try d.set.clone(allocator),
+                    .expr = d.expr,
+                    .set = try common.createWith(allocator, try d.set.clone(allocator)),
                 }};
             },
         }
@@ -130,24 +131,25 @@ pub const Set = union(enum) {
         switch (self.*) {
             .empty => {
                 if (other.* != .empty) return .subset;
-                return .subset;
+                return .equal;
             },
             .universal => {
-                if (other.* == .universal) return .subset;
+                if (other.* == .universal) return .equal;
                 return .superset;
             },
             .anyint => {
-                if (other.* == .anyint) return .subset;
+                if (other.* == .anyint) return .equal;
                 if (other.* == .anyfloat) return .subset;
                 return .superset;
             },
             .anyfloat => {
-                if (other.* == .anyfloat) return .subset;
+                if (other.* == .anyfloat) return .equal;
                 return .superset;
             },
-            .ptr => {
-                if (other.* == .ptr) return .subset;
-                return .superset;
+            .ref => |v| {
+            	if (other.* != .ref) return .superset;
+            	if (other.ref.compare(v) != .equal) return .superset;
+            	return .equal;
             },
             .@"type" => {
                 if (other.* == .@"type") return .equal;
@@ -158,25 +160,33 @@ pub const Set = union(enum) {
                 return .subset;
             },
             .@"union" => |vs| {
+                var eql: bool = true;
                 for (vs) |v| {
-                    if (v.compare(other) == .superset) return .superset;
+                	const comp = v.compare(other);
+                    if (comp == .superset) return .superset;
+                    if (comp == .subset) eql = false;
                 }
-                return .subset;
+                return if (eql) .equal else .subset;
             },
             .product => |vs| {
-                if (other.* == .product) {
-                    if (vs.len > other.product.len) return .superset;
-                    for (vs, 0..) |v, i| {
-                        if (v.compare(&other.product[i]) == .superset) return .superset;
-                    }
-                    return .subset;
+                if (other.* != .product) return .superset;
+                if (vs.len > other.product.len) return .superset;
+                var eql: bool = true;
+                for (vs, 0..) |v, i| {
+                    const comp = v.compare(&other.product[i]);
+                    if (comp == .superset) return .superset;
+                    if (comp == .subset) eql = false;
                 }
+                return if (eql) .equal else .superset;
             },
             .intersection => |vs| {
+                var eql: bool = true;
                 for (vs) |v| {
-                    if (v.compare(other) == .superset) return .superset;
+                    const comp = v.compare(other);
+                    if (comp == .superset) return .superset;
+                    if (comp == .subset) eql = false;
                 }
-                return .subset;
+                return if (eql) .equal else .subset;
             },
             .difference => |v| {
                 if (v.left.compare(other) != .superset
@@ -188,7 +198,6 @@ pub const Set = union(enum) {
             },
             else => unreachable 
         }
-        return .superset;
     }
 
     pub fn membership(self: *const @This(), val: Value) bool {
@@ -209,7 +218,7 @@ pub const Set = union(enum) {
                 }
                 return false;
             },
-            .ptr => return val == .ptr,
+            .ref => return false,
             .@"type" => return false,
             .product => |ps| {
                 if (val != .composite) return false;
@@ -262,6 +271,11 @@ pub const Set = union(enum) {
         }
         unreachable;
     }
+    
+    pub fn ref_self(self: *@This(), allocator: std.mem.Allocator) !void {
+    	const this = try common.createWith(allocator, try self.clone(allocator));
+    	self.* = .{ .ref = this };
+    }
 
 
     pub fn union_with(self: *@This(), allocator: std.mem.Allocator, other: *const @This()) !void {
@@ -278,8 +292,13 @@ pub const Set = union(enum) {
             self.* = .{ .@"union" = unions.items };
         }
     }
+    
+    pub fn union_value(self: *@This(), allocator: std.mem.Allocator, value: Value) !void {
+    	try self.union_with(allocator, &try .initScalar(value));
+    }
+    
 
-    pub fn intersect_with(self: *@This(), allocator: std.mem.Allocator, other: *@This()) !void {
+    pub fn intersect_with(self: *@This(), allocator: std.mem.Allocator, other: *const @This()) !void {
         const other_c = try other.clone(allocator);
         if (self.* == .intersection) {
             var intersections = std.ArrayList(Set).fromOwnedSlice(self.intersection);
@@ -291,6 +310,10 @@ pub const Set = union(enum) {
             try intersections.append(allocator, other_c);
             self.* = .{ .intersection = intersections.items };
         }
+    }
+    
+    pub fn product_value(self: *@This(), allocator: std.mem.Allocator, value: Value) !void {
+    	try self.product_with(allocator, &try .initScalar(value));
     }
 
     pub fn product_with(self: *@This(), allocator: std.mem.Allocator, other: *const @This()) !void {
@@ -341,7 +364,76 @@ pub const Set = union(enum) {
             .expr = value
         }};
     }
+    
+    pub fn format(self: @This(), context: *common.Context, w: *std.Io.Writer) !void {
+		switch (self.set.*) {
+			.empty => try w.write("{}"),
+			.anyint => try w.write("anyint"),
+			.anyfloat => try w.write("anyfloat"),
+			.universal => try w.write("anytype"),
+			.@"type" => try w.write("type"),
+			.ref => |v| {
+				try w.write("&(");
+				try v.format(context,w);
+				try w.write(")");
+			},
+			.finite => |v| {
+				try v.format(context, w);
+			},
+			.label => |l| {
+				try w.write(context.intern_pool.get(l.name).?);
+				try w.write(": ");
+				try l.value.format(context, w);
+			},
+			.product => |prods| {
+				for (prods, 0..) |prod, i| {
+					try prod.format(context, w);
+					if (i < prods.len) try w.write(" * ");
+				}
+			},
+			.@"union" => |sets| {
+				for (sets, 0..) |s, i| {
+					try s.format(context, w);
+					if (i < sets.len) try w.write(" | ");
+				}
+			},
 
+			.intersection => |sets| {
+				for (sets, 0..) |s, i| {
+					try s.format(context, w);
+					if (i < sets.len) try w.write(" & ");
+				}
+			},
+			.associative => |sets| {
+				for (sets, 0..) |s, i| {
+					try s.format(context, w);
+					if (i < sets.len) try w.write(" with ");
+				}
+			},
+			.difference => |diff| {
+				try diff.left.format(context, w);
+				try w.write(" - ");
+				try diff.right.format(context, w);
+			},
+			.irange => |ir| {
+				try ir.format(w);
+			},
+			.frange => |fr| {
+				try fr.format(w);
+			},
+		}
+    }
+    
+
+};
+
+pub const SetPrinter = struct {
+	context: *common.Context,
+	set: *const Set,
+
+	pub fn format(self: @This(), w: *std.Io.Writer) !void {
+		try self.set.format(self.context, w);
+	}
 };
 
 
@@ -350,7 +442,6 @@ pub const Value = union(enum) {
     float: Float,
     symbol: InternId,
     @"bool": bool,
-    ptr,
     composite: []Value,
     closure: Closure,
 
@@ -372,10 +463,6 @@ pub const Value = union(enum) {
                 if (other.* != .@"bool") return false;
                 return b == other.@"bool";
             },
-            .ptr => {
-                if (other.* != .ptr) return false;
-                return true;
-            },
             .composite => |cs| {
                 if (other.* != .composite) return false;
                 if (other.composite.len != cs.len) return false;
@@ -386,11 +473,25 @@ pub const Value = union(enum) {
             },
             .closure => |c| {
                 if (other.* != .closure) return false;
-                if (!c.equal(other.closure)) return false;
+                if (!c.equal(&other.closure)) return false;
                 return true;
             }
         }
         return false;
+    }
+    
+    pub fn format(self: @This(), context: *common.Context, w: *std.Io.Writer) !void {
+    	switch (self) {
+    		.int => |i| try i.format(w),
+    		.float => |f| try f.format(w),
+    		.symbol => |s| try w.write(context.intern_pool.get(s).?),
+    		.@"bool" => |b| try w.print("{}", .{b}),
+    		.composite => |c| {
+    			_ = c;
+    			unreachable;
+    		},
+    		.closure => |c| try c.format(context, w),
+    	}
     }
 };
 
@@ -444,6 +545,14 @@ pub const IRange = struct {
         if (self.start == other.end and !(self.start_inclusive or other.end_inclusive)) return false;
         return true;
     }
+    
+    pub fn format(self: @This(), w: *std.Io.Writer) !void {
+    	try w.print("{f}", .{self.start});
+    	if (self.start_inclusive) try w.write("!");
+    	try w.print("..");
+    	if (self.end_inclusive) try w.write("!");
+    	try w.print("{f}", .{self.end});
+    }
 };
 
 const EPSILON = 0.00000000001;
@@ -467,6 +576,14 @@ pub const FRange = struct {
         if (self.start > other.end + EPSILON) return false;
         if (self.start > other.start + EPSILON or self.end < other.end + EPSILON) return true;
         return false;
+    }
+    
+    pub fn format(self: @This(), w: *std.Io.Writer) !void {
+    	try w.print("{f}", .{self.start});
+    	if (self.start_inclusive) try w.write("!");
+    	try w.print("..");
+    	if (self.end_inclusive) try w.write("!");
+    	try w.print("{f}", .{self.end});
     }
 };
 

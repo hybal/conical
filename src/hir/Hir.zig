@@ -846,11 +846,11 @@ const HirNodeType = struct {
 
 fn HirNodeTypeFinal() type {
     const info = @typeInfo(HirNodeType).@"struct";
-    var new_fields_types: [info.fields.len]type = undefined;
-    var new_fields_names: [info.fields.len][]const u8 = undefined;
-    inline for (info.fields, 0..) |field, i| {
-        new_fields_types[i] = []field.type;
-        new_fields_names[i] = field.name;
+    var new_fields_types: [info.field_types.len]type = undefined;
+    var new_fields_names: [info.field_names.len][]const u8 = undefined;
+    inline for (info.field_types, info.field_names, 0..) |field_type, field_name, i| {
+        new_fields_types[i] = []field_type;
+        new_fields_names[i] = field_name;
     }
     return @Struct(
         .auto,
@@ -863,11 +863,11 @@ fn HirNodeTypeFinal() type {
 
 fn HirNodeTypeBuilder() type {
     const info = @typeInfo(HirNodeType).@"struct";
-    var new_fields_types: [info.fields.len]type = undefined;
-    var new_fields_names: [info.fields.len][]const u8 = undefined;
-    inline for (info.fields, 0..) |field, i| {
-        new_fields_types[i] = std.ArrayList(field.type);
-        new_fields_names[i] = field.name;
+    var new_fields_types: [info.field_types.len]type = undefined;
+    var new_fields_names: [info.field_names.len][]const u8 = undefined;
+    inline for (info.field_types, info.field_names, 0..) |field_type, field_name, i| {
+        new_fields_types[i] = std.ArrayList(field_type);
+        new_fields_names[i] = field_name;
     }
     return @Struct(
         .auto,
@@ -967,6 +967,11 @@ pub const HirPrinter = struct {
     in_assumed_type: bool = false,
 
     pub fn format(self: @This(), w: *std.Io.Writer) !void {
+    	if (self.tree.mod_expr) |mod| {
+    		_ = try w.write("mod ");
+    		self.format_node(mod, w) catch return error.WriteFailed;
+    		_ = try w.write(";\n");
+    	}
         for (self.tree.top) |i| {
             self.format_node(i, w) catch return error.WriteFailed;
             _ = try w.write("\n");

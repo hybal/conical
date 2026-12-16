@@ -23,6 +23,19 @@ let Result = \($T, $E) => type ok: T | err: E with impl {
             _ => orelse,
         }
     }
+    
+    fn map_err($O, self: Self, map: fn (E) -> O) -> Self(T, O) {
+    	match self {
+    		ok: _ => self,
+    		err: _ => |e| .{ .err = map(e) }
+    	}
+    }
+    
+    fn map($O, self: Self, map: fn (T) -> O) -> Self(O, E) {
+    	match self {
+    		ok: _ => |v| .{ .ok = map(v) },
+    		_ => self,
+    	}
+    }
 
 };
-

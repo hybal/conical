@@ -161,6 +161,10 @@ pub const ErrorStore = struct {
             try self.emit_diag(diag, context, io, writer);
         }
     }
+    
+    pub fn has_errors(self: *const @This()) bool {
+    	return self.errors.items.len > 0;
+    }
 
 
     fn emit_diag(self: *@This(), diag: Diagnostic, context: *common.Context, io: std.Io, writer: *std.Io.Writer) !void {

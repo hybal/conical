@@ -50,20 +50,24 @@ pub fn lower_single(self: *@This(), hirnode: HirNodeId) anyerror!InstrId {
         .access => try self.lower_access(hirnode),
         .assignment => try self.lower_assignment(hirnode),
         .loop => try self.lower_loop(hirnode),
-        .loop_control => try self.lower_loop_control(hirnode),
-        .match => try self.lower_match(hirnode),
-        .block => try self.lower_block(hirnode),
-        .binding => try self.lower_binding(hirnode),
-        .type_binary_expr => try self.lower_type_binary_expr(hirnode),
-        .type_terminal => try self.lower_type_terminal(hirnode),
-        .type_label => try self.lower_type_label(hirnode),
-        .type_prefix => try self.lower_type_prefix(hirnode),
-        .type_default => try self.lower_type_default(hirnode),
-        .return_stmt => try self.lower_return_stmt(hirnode),
-        .lambda => try self.lower_lambda(hirnode),
-        .fn_call => try self.lower_fn_call(hirnode),
-        .attributes => try self.lower_attributes(hirnode),
-        .import => try self.lower_import(hirnode),
+        //.loop_control => try self.lower_loop_control(hirnode),
+        //.match => try self.lower_match(hirnode),
+        //.block => try self.lower_block(hirnode),
+        //.binding => try self.lower_binding(hirnode),
+        //.type_binary_expr => try self.lower_type_binary_expr(hirnode),
+        //.type_terminal => try self.lower_type_terminal(hirnode),
+        //.type_label => try self.lower_type_label(hirnode),
+        //.type_prefix => try self.lower_type_prefix(hirnode),
+        //.type_default => try self.lower_type_default(hirnode),
+        //.return_stmt => try self.lower_return_stmt(hirnode),
+        //.lambda => try self.lower_lambda(hirnode),
+        //.fn_call => try self.lower_fn_call(hirnode),
+        //.attributes => try self.lower_attributes(hirnode),
+        //.import => try self.lower_import(hirnode),
+        else => {
+        	std.debug.print("unimplemented: {}\n", .{kind});
+        	unreachable;
+        },
     };
     return out;
 }
@@ -73,7 +77,7 @@ pub fn lower_poison(self: *@This(), hirnode: HirNodeId) !InstrId {
     const hir_node: *hir.Poison = @alignCast(@ptrCast(self.tree.get(hirnode).@"1"));
     const instr = tir.Instr {
         .kind = .poison,
-        .args = .{.{ .err = hir_node.error_id }, null, null}
+        .args = .{.{ .err = hir_node.error_id }, .none}
     };
 
     const instrid = try self.builder.add_instr(instr, self.tree.get_span(hirnode));
@@ -98,7 +102,7 @@ pub fn lower_terminal(self: *@This(), hirnode: HirNodeId) !InstrId {
             const constantid = try self.builder.add_constant(constant, span); 
             const id = try self.builder.add_instr(.{
                 .kind = .constant,
-                .args = .{ .{ .constant = constantid }, null, null },
+                .args = .{ .{ .constant = constantid }, .none},
             }, span);
             return id;
         },
@@ -122,7 +126,7 @@ pub fn lower_terminal(self: *@This(), hirnode: HirNodeId) !InstrId {
                 .values = try vals.toOwnedSlice(self.allocator),
             };
             const compoundid = try self.builder.add_compound(compound, span);
-            const instrid = try self.builder.add_instr(.{ .kind = .compound, .args = .{ .{ .compound = compoundid}, null, null }}, span);
+            const instrid = try self.builder.add_instr(.{ .kind = .compound, .args = .{ .{ .compound = compoundid}, .none}}, span);
             return instrid;
 
         },
@@ -141,7 +145,7 @@ pub fn lower_terminal(self: *@This(), hirnode: HirNodeId) !InstrId {
                 .values = try vals.toOwnedSlice(self.allocator),
             };
             const compoundid = try self.builder.add_compound(array, span);
-            const instrid = try self.builder.add_instr(.{ .kind = .compound, .args = .{ .{ .compound = compoundid}, null, null }}, span);
+            const instrid = try self.builder.add_instr(.{ .kind = .compound, .args = .{ .{ .compound = compoundid}, .none}}, span);
             return instrid;
         },
     }
@@ -154,7 +158,7 @@ pub fn lower_terminated(self: *@This(), hirnode: HirNodeId) !InstrId {
     const inner = try self.lower_single(hir_node.node);
     const discardid = try self.builder.add_instr(.{
         .kind = .discard,
-        .args = .{ .{ .instr = inner }, null, null },
+        .args = .{ .{ .instr = inner }, .none},
     }, span);
     return discardid;
 }
@@ -170,14 +174,14 @@ pub fn lower_unary_expr(self: *@This(), hirnode: HirNodeId) !InstrId {
         .dereference => {
             const load = try self.builder.add_instr(.{
                 .kind = .load,
-                .args = .{ .{ .instr = inner }, null, null },
+                .args = .{ .{ .instr = inner }, .none},
             }, span);
             return load;
         },
         .reference => {
             const ref = try self.builder.add_instr(.{
                 .kind = .ref,
-                .args = .{ .{ .instr = inner }, null, null },
+                .args = .{ .{ .instr = inner }, .none},
             }, span);
             return ref;
         },
@@ -187,7 +191,7 @@ pub fn lower_unary_expr(self: *@This(), hirnode: HirNodeId) !InstrId {
 
 
 pub fn lower_binary_expr(self: *@This(), hirnode: HirNodeId) !InstrId {
-    std.debug.assert(self.tree.get(hirnode).@"0" == .unary_expr);
+    std.debug.assert(self.tree.get(hirnode).@"0" == .binary_expr);
     const hir_node: *hir.BinaryExpr = @alignCast(@ptrCast(self.tree.get(hirnode).@"1"));
     const span = self.tree.get_span(hirnode);
 
@@ -217,7 +221,7 @@ pub fn lower_binary_expr(self: *@This(), hirnode: HirNodeId) !InstrId {
 
     const instr = try self.builder.add_instr(.{
         .kind = instrkind,
-        .args = .{ .{ .instr = left }, .{ .instr = right }, null },
+        .args = .{ .{ .instr = left }, .{ .instr = right }},
     }, span);
     return instr;
 }
@@ -233,7 +237,7 @@ pub fn lower_access(self: *@This(), hirnode: HirNodeId) !InstrId {
         .id => |id| {
             const instr = try self.builder.add_instr(.{
                 .kind = .access,
-                .args = .{ .{ .instr = left }, .{ .id = id }, null },
+                .args = .{ .{ .instr = left }, .{ .id = id }},
             }, span);
             return instr;
         },
@@ -241,7 +245,7 @@ pub fn lower_access(self: *@This(), hirnode: HirNodeId) !InstrId {
             const numid = try self.lower_single(num);
             const instr = try self.builder.add_instr(.{
                 .kind = .access,
-                .args = .{ .{ .instr = left }, .{ .instr = numid }, null },
+                .args = .{ .{ .instr = left }, .{ .instr = numid }},
             }, span);
             return instr;
         },
@@ -258,7 +262,7 @@ pub fn lower_assignment(self: *@This(), hirnode: HirNodeId) !InstrId {
 
     const store = try self.builder.add_instr(.{ 
         .kind = .store,
-        .args = .{.{ .instr = left }, .{ .instr = right }, null},
+        .args = .{.{ .instr = left }, .{ .instr = right }},
     }, span);
 
     return store;
@@ -270,6 +274,6 @@ pub fn lower_loop(self: *@This(), hirnode: HirNodeId) !InstrId {
     const span = self.tree.get_span(hirnode);
     _ = hir_node;
     _ = span;
-
+    unreachable;
 }
 

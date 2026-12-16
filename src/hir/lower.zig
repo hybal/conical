@@ -598,8 +598,8 @@ fn lower_mod_stmt(self: *@This(), nodeid: ast.AstNodeId) !void {
         _ = errid;
     }
     const expr = try self.lower_single(ast_node.expression);
-    _ = expr;
     self.has_mod_expr = true;
+    self.builder.set_mod_expr(expr);
 }
 
 fn lower_poison(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {

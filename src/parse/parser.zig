@@ -2321,5 +2321,5 @@ fn try_parse_attributes(self: *@This()) !?[]Ast.Attribute {
     }
 
 
-    return try attribs.toOwnedSlice(self.allocator);
+    return if (attribs.items.len == 0) null else try attribs.toOwnedSlice(self.allocator);
 }

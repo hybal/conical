@@ -10,5 +10,9 @@ pub const Type = struct {
             .set = .empty,
         };
     }
+    
+    pub fn format(self: @This(), context: *common.Context, w: *std.Io.Writer) !void {
+    	try self.set.format(context, w);
+    }
 
 };
