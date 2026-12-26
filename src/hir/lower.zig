@@ -140,21 +140,24 @@ fn make_fn_call(self: *@This(), left: hir.HirNodeId, args: []const hir.HirNodeId
 
 
 fn make_binding(self: *@This(), id: common.Span, expr: hir.HirNodeId, mod: ?hir.BindingModifier) !hir.HirNodeId {
-        const intern = try self.context.intern_pool.put(id.get_string(self.builder.source));
+    const intern = try self.context.intern_pool.put(id.get_string(self.builder.source));
 
+    const nextid = self.builder.symtab.get_next_symbolid();
     const binding = hir.Binding {
-        .id = intern,
+        .id = nextid,
         .initialization = expr,
         .modifier = mod,
         .ty = null,
     };
 
     const binding_id = try self.builder.add_node(.binding, .init(0, self.file), binding);
-    _ = try self.builder.symtab.add_symbol(.{
+    const symid = try self.builder.symtab.add_symbol(.{
         .declaration = binding_id,
         .id = intern,
         .span = id,
     });
+
+    std.debug.assert(symid == nextid);
 
     return binding_id;
 }
@@ -506,11 +509,12 @@ fn resolve_top_level(self: *@This()) !void {
             },
             .var_decl => {
                 const node: *ast.VarDecl = @alignCast(@ptrCast(self.tree.get(i).@"1"));
-                _ = try self.builder.symtab.add_symbol(.{
+                const id = try self.builder.symtab.add_symbol(.{
                     .declaration = i,
                     .span = node.id.id.span.a,
                     .id = try self.intern_span(node.id.id.span.a)
                 });
+                std.debug.print("DEBUG: {}\n", .{id});
             },
             else => continue,
         }
@@ -1342,7 +1346,7 @@ fn lower_var_decl(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
     }
     const expr = try self.lower_single(ast_node.initialize);
     const ident_intern_id = try self.context.intern_pool.put(ast_node.id.id.span.a.get_string(self.builder.source));
-    _ = try self.builder.symtab.add_symbol(.{
+    const symid = try self.builder.symtab.add_symbol(.{
         .declaration = nodeid,
         .id = ident_intern_id,
         .span = ast_node.id.id.span.a
@@ -1355,7 +1359,7 @@ fn lower_var_decl(self: *@This(), nodeid: ast.AstNodeId) !hir.HirNodeId {
     } else null;
 
     const node = hir.Binding {
-        .id = ident_intern_id,
+        .id = symid,
         .initialization = expr,
         .modifier = mod,
         .ty = if(ast_node.ty) |ty| try self.lower_single(ty) else null,

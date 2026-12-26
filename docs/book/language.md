@@ -21,7 +21,7 @@ Most common literals will be supported.
 0.124543 // Floating Point
 .123 // As long as there is one decimal point its a float
 1. // This version may be removed for clarity reasons
-0.1e23 // Scientific notation (literally just literal [eE] signed integer literal)
+0.1e23 // Scientific notation 
 -1.0 // signs are of course supported, including +
 +2
 1_000_12 // all number literals support underscores as whitespace
@@ -52,13 +52,13 @@ fn add(a: i32, b: i32) i32 => {
     a + b
 }
 ```
-The return type can be left off:
+The return type can be left off for functions that don't return a value:
 ```conical
-fn id(arg1: type1) => {
+fn id(a: bool) => {
 
 }
 ```
-The body can also be any expression, though if its anything other then a block it requires a semicolon (in the future semicolons may just be required in general).
+The body can be any expression, though if its anything other then a block it requires a semicolon (in the future semicolons may just be required in general, or this version may be removed).
 ```conical
 fn add(a: i32, b: i32) i32 => a + b;
 ```
@@ -94,7 +94,7 @@ fn main() {
     }; // c = 16
 }
 ```
-You can also return a value from a function using the block expression (hence why there wasn't a return keyword in the previous add function examples)
+You can also return a value from a function using the block expression (hence why there wasn't a return keyword in the previous function examples)
 
 ## Control Flow
 
@@ -106,7 +106,7 @@ while true { // while loops work like normal
     c += 1;
 }
 
-// for loops only work on iterators rather than the C style
+// for loops only work on iterators, if you need anything else use a while loop
 for i in range(1, 10) { // range(1, 10) is an integer range from 1 to 10, meaning i will go through every value from 1 to 10 inclusive
     // do stuff
 }
@@ -114,8 +114,10 @@ for i in range(1, 10) { // range(1, 10) is an integer range from 1 to 10, meanin
 // Normal if-style branching is done by matching a boolean expression against true/false
 match (5 > 10) {
     true => {
+        //do something true
     },
     false => {
+        //do something false
     },
 }
 
@@ -148,7 +150,7 @@ In conical, all types are treated as sets, these sets describe the exact values 
 
 For example, the most basic type is `unit` which represents a set with no values:
 ``` conical
-let unit = type .{};
+let Unit = type .{};
 ```
 
 A bit of a more interesting type is:
@@ -157,7 +159,8 @@ let u8 = type 0..255;
 ```
 This is a type that can contain the integer values 0 to 255 inclusive.
 The `..` syntax is the range operator, it is just a convenient way to do numeric ranges.
-It is recommended to use ranges whenever possible, as it makes it faster for the type system to do type checking. Exclusive ranges are also supported using a `!` on either side of the range, e.g. `type 0!..!255` is (0, 255) and `0..!255` is (0, 255].
+It is however recommended to use ranges whenever possible, as it makes it faster for the type system to do type checking. 
+Exclusive ranges are also supported using a `!` on the side of the range, e.g. `type 0!..!255` is (0, 255) and `0..!255` is (0, 255].
 
 You can also of course just use one number like so:
 ```conical
@@ -168,11 +171,11 @@ in which case there is only one possible value, 1.
 ```conical
 let a: One = 2; // This will cause a type error.
 ```
-You can use pretty much any literal value in a type, including characters.
+You can use pretty much any non-compound literal value in a type, including characters.
 
-You can also use "symbols" which are just identifiers, these are very similar to the traditional C enum variants
+You can also use *symbols* which are just identifiers, and are very similar to the traditional C enum variants.
 
-Of course just having single literals, or ranges, is not very useful. 
+Of course, just having single literals, or ranges, is not very useful. 
 So conical also supports common set _operations_.
 
 These are: union (`|`), cartesian product (`*`), difference (`-`), and intersection (`&`).
@@ -188,7 +191,7 @@ let Pos = type x: u32 * y: u32;
 
 ## Union
 
-A type union is equivalent to the algebraic enum from before, just that it doesn't require labels for each of the variants (and is what the enum syntax desugars to).
+A union is equivalent to the algebraic enum from before, just that it doesn't require labels for each of the variants (and is what the enum syntax desugars to).
 
 ## Product
 
@@ -197,7 +200,7 @@ A product is equivalent to a struct, however labels are optional.
 
 ## Difference and Intersection
 
-These are as expected, except for the fact that any associated functions on the types being operated on are removed, as these are destructive operations and as such it is impossible (or at least infeasible) to prove that they would work with the existing functions.
+A difference removes all values in one set from another, and intersection creates a new set with only the values that are in _both_ of the previous ones.
 
 
 ## Generics
@@ -221,11 +224,11 @@ The compile-time executor can do almost anything, however there are certain rest
 2. External functions/values cannot be reliably executed, and as such are disallowed
 3. Anything that depends on runtime-only values, will also be considered runtime-only and as such cannot be executed at compile-time (see [contexts](#contexts))
 
-Another difference with compile-time execution is that integers are dynamical width and floats use a 512 bit base-10 format that is much more accurate for the most common arithmetic uses. When going from a comptime context to a runtime context/fixed width type, floats are rounded and converted to base-2, and integers are bounds checked (when applicable).
+Another difference with compile-time execution is that integers are dynamic width and floats use a 512 bit base-10 format that is much more accurate for the most common arithmetic uses. When going from a comptime context to a runtime context/fixed width type, floats are rounded and converted to base-2, and integers are bounds checked (when required).
 
 ## Modules and Imports
 
-Modules in conical are a bit different then other languages, specifically they are value-based rather then based on some kind of declaration modifier like `pub`.
+Modules in conical are a bit different then other languages, specifically they are value-based rather then based on any kind of declaration modifier like `pub`.
 
 Every file can optionally contain a single "module expression" with the form: `mod expr;`, the expression of the module is what the `import` builtin evaluates and returns.
 If there is no module expression in a file it defaults to unit.
@@ -249,9 +252,8 @@ fn main() => {
 }
 ```
 
-In the future I may add syntax sugar of some kind to make constructing module expressions a little less verbose.
 
-I may also add something like an `include` builtin that essentially constructs the module expression by treating every declaration as apart of it (i.e. "publicly" including everything in that file).
+In the future there may also be some kind of `include` builtin that essentially constructs the module expression by treating every declaration as part of it (i.e. "publicly" including everything in that file).
 
 # Semantics
 
@@ -313,44 +315,56 @@ This can also be used to add value declaration that is interned and static and a
 
 ## Resource Management
 
-Automatic resource management is done via a combination of multiple mechanisms enabled via usage attributes added via the `Type` builtin function. This function takes in a `type` and optional additional configuration. One of those fields in the config is `max_uses` (may not reflect the actual name), and tells the compiler how many uses to allow for something marked with that type. A use is defined as any reference to a value, whether by a variable name or some other mechanism, _after_ construction. As such this: 
+Automatic resource management is done via a combination of multiple mechanisms enabled via usage attributes added via the `Type` builtin function. This function takes in a `type` and optional additional configuration. One of those fields in the config is `max_uses` (may not reflect the actual name), and tells the compiler the maximum number uses to allow for something marked with that type. A use is defined as any reference to a value, whether by a variable name or some other mechanism, _after_ construction. As such `a` in this example (and the literal itself): 
 ```conical
 let a: Foo = .{ .x = 1, .y = 2 };
 ```
-would have "0" uses.
+would have zero uses.
 
-Another field is `min_uses` which is the opposite of `max_uses` in that it tells the compiler how many times a value _must_ be used. The full check then is `min_uses <= uses <= max_uses`. This allows for various common patterns, as well as unique ones. For example, setting `min_uses` to `0` (or keeping it as the default) and setting `max_uses` to `1` mimics the common pattern of "affine" types, and setting `min_uses` and `max_uses` to `1` is equivalent to linear types.
+Another field is `min_uses` which is the opposite of `max_uses` in that it tells the compiler how many times a value _must_ be used. The full check then is `min_uses <= uses <= max_uses`. This allows for various common patterns, as well as unique ones. For example, setting `min_uses` to `0` (or keeping it as the default) and setting `max_uses` to `1` mimics the common pattern of "affine" types, and setting `min_uses` and `max_uses` to `1` is similar to linear types.
 
 A common pattern in the standard library (eventually), is setting `min_uses` to `1` and `max_uses` to `.unlimited` (again not indicative of the actual name, its the default value of `max_uses` that indicates that there is no upper bound), this mimics a somewhat uncommon pattern called "relevant" types. What this means, in simpler terms, is that this value must be used at _least_ once, it can't just be constructed and ignored. 
 
 Another mechanism is the "move" binding modifier. If a binding is marked as `move` it means that any variable names in the expression of that binding are "moved" into this one and can no longer be used afterwards. 
 
 > **NOTE**:
-> Its likely that 'move' will be moved to a operator / parameter modifier rather then a general binding modifier.
+> Its likely that 'move' will be moved to a combination of an operator / parameter modifier rather then a general binding modifier.
 
 With these two mechanisms, a form of automatic resource management can be achieved.
 ```conical
 let Allocator = type ... with 
-    Type((type free: fn (self: &mut Self, move ref: ptr) := \(self, ref) => { ... }), .{ .min_uses = 1 })
+    Type((type impl { fn free(self: &mut Self, move ref: []u8) => {} }, .{ .min_uses = 1 })
     * impl {
-    fn new(self: &mut Self, size: usize) ptr => {...}
+    fn new(self: &mut Self, size: usize) []u8 => {...}
 };
 ```
-walking through this example, we first have `let Allocator = type ...` which is declaring a variable `Allocator` and assigning it with a type `type ...`, we just use `...` to indicate left-out details, its not actual syntax. Next we have the `with` block, and a call to `Type`, the first argument seems a little complicated, all its doing is creating a new type expression with a label `free` thats type is the function that takes in a mutable reference to `Allocator` and a pointer, the main thing here to pay attention to is the `move` in front of `ref`, this means that whatever you pass into this function for `ref` will be moved into the function, and as such is no longer accessible outside that function. The `:= \(self, ref) => {...}` is just assigning a default value of a lambda (this is essentially what impl blocks desugar to), lastly the `, .{ .min_uses = 1 }` means that the `free` function must be used at least once.
+walking through this example, we first have `let Allocator = type ...` which is declaring a variable `Allocator` and assigning it with a type `type ...`, 
+we just use `...` to indicate left-out details, its not actual syntax. 
+Next we have the `with` block, and a call to `Type`, the first argument seems a little complicated, but all its doing is creating a function `free` takes in a mutable reference to `Allocator` and a pointer, the main thing here to pay attention to is the `move` in front of `ref`, 
+this means that whatever you pass into this function for `ref` will be moved into the function, 
+and as such is no longer accessible outside that function. 
+Lastly, the `.{ .min_uses = 1 }` means that the `free` function **must** be used at least once.
+
+Afterwards, we use the product operator with another impl block to add another function `new` which again takes in a mutable reference to `Self` (or `Allocator` in this context),
+and a `size` argument which represents the number of bytes that its to allocate.
 
 An example of using this:
 ```conical
 let mut alloc: Allocator = .{ ... };
 let p = alloc.new(4);
 ```
-here we have a mutable instance of `Allocator`, and we allocate the pointer `p` using it. However, this won't compile as it currently is, as `Allocator.free` has that requirement that must be used at least once. Thus:
+here we have a mutable instance of `Allocator`, and we allocate the pointer `p` using it. 
+However, this won't compile as it currently is, as `Allocator.free` still has the requirement that it must be used at least once. 
+Thus:
 ```conical
 let mut alloc: Allocator = .{ ... };
 let p = alloc.new(4);
 //... Use p
 alloc.free(p);
 ```
-Which satisfies the usage requirements. There is one more thing that the compiler is proving that isn't shown in this program, if we try to use `p` after the call to `alloc.free`:
+Which satisfies the usage requirements. 
+There is one more thing that the compiler is proving that isn't shown in this program, 
+if we try to use `p` after the call to `alloc.free`:
 ```conical
 let mut alloc: Allocator = .{ ... };
 let p = alloc.new(4);
@@ -358,17 +372,24 @@ let p = alloc.new(4);
 alloc.free(p);
 foo(p);
 ```
-It will no longer compile, this is because free's `ref` parameter was marked as move, as such `p` was moved into free, but we still try to access `p` after the fact, which is invalid.
+It will no longer compile, 
+this is because `free`'s `ref` parameter was marked as `move`, and as such `p` was moved into free.
+However, we still try to access `p` after the call to `free`, which is invalid and the compiler gives us an error.
 
-All-in-all, while this isn't 100% perfect, these mechanisms will catch the majority of bugs related to resources.
+This is a somewhat different way of approaching memory management, 
+one in which the compiler doesn't automatically assume what is "safe", 
+but rather gives you the tools to define that for your project and forces you to uphold those guarantees.
 
 ## Contexts
 
 > **NOTE**:
 > Contexts are still being designed and will change
 
-While type expressions, and their dependencies, are implicitly executed at compile time, there is also the ability to explicitly designate something as a certain context.
-There are two main builtin attributes that drive the context system (names subject to change) `@context` and `@reqctx`. `@context` is responsible for moving _into_ a new context - e.g. moving from a runtime context to a compile-time context. `@reqctx` is responsible for asserting that the _surrounding_ context matches the expected one. 
+While type expressions, and their dependencies, are implicitly executed at compile time.
+There is also the ability to explicitly designate something as a certain context.
+There are two main builtin attributes that drive the context system (names subject to change) `@context` and `@reqctx`. 
+`@context` is responsible for moving _into_ a new context - e.g. moving from a runtime context to a compile-time context. 
+`@reqctx` is responsible for asserting that the _surrounding_ context matches an expected one. 
 
 Custom contexts are created using the `Context` type in the core library, and contain various information including: 
 
@@ -378,7 +399,7 @@ Custom contexts are created using the `Context` type in the core library, and co
 
 - The _target_ for the item to be compiled to
 
-    - Note that this may not actually be included, but if it is its the mechanism to perform split-compilation
+    - Note that this may not actually be included, but if it is, it will be the mechanism to perform split-compilation
 
 Everything defaults to the `runtime` context, except type expressions which default to `comptime`. 
 
@@ -387,7 +408,10 @@ There are still some things that need to be resolved/determined before this mech
 - The rules for "subcontexts" or contexts in other contexts
 - The rules for moving between contexts
 
-This may also lead to a generalization of "code" itself. In that compiled artifacts could theoretically be first-class citizens. So, for example, a SPIR-V context could compile to SPIR-V and then return that compiled binary "blob" which then can be passed into a dispatcher that essentially just takes it in as bytes. This would take a lot of design work though, especially how to design it in a way that doesn't completely break cache-ability.
+This may also lead to a generalization of "code" itself. 
+In that compiled artifacts could theoretically be first-class citizens. 
+So, for example, a SPIR-V context could compile to SPIR-V and then return that compiled binary "blob" which then can be passed into a dispatcher that takes it in as "bytes".
+This would take a lot of design work though, especially for how to design it in a way that doesn't completely break cacheability.
 
 
 ## Compiler Guarantees 
@@ -395,30 +419,47 @@ This may also lead to a generalization of "code" itself. In that compiled artifa
 The way that the compiler guarantees that value sets are upheld is by making almost _everything_ happen via intrinsics.
 All functional operators are de-sugared into associated function calls (operator overloading).
 And, in those associated functions the actual operation is preformed via a call to a compiler intrinsic.
-As such, the only locations that the contract could be violated are intrinsics (which the compiler controls) and external functions.
+As such, the only locations that the contract could be violated are intrinsics (which the compiler controls) and externally linked functions.
 
 There are exceptions to this, such as the (de)reference operators, but for most things there is no default functionality.
 
 ## Inference
 
-Two ideas for type inference is to either 1. Produce a "concrete" set and an "inferred" set, or 2. Never fully make a type concrete.
-Where a concrete set represents _all_ of the possibilities that are allowed for a slot, and the inferred is all of the possibilities that are actually used for a particular instance.
+> **NOTE**: 
+> These are mostly ideas from here-on and are not likely to be implemented anytime soon
 
-If they are two separate sets, then they are in-general going to be equivalent. However, when things like associated functions come into play (or just labels of any kind) the concrete set will contain all of the possible associated values / labels that the inferred existing type has. Whereas, the inferred set will only contain the thing that was actually referenced. 
-Of course, the inferred set would also need to contain anything else that the associated id also refers too, but generally that would be in associated functions and it makes sense to already have a dependency graph.
+Two ideas for type inference is to either 1. Produce a "concrete" set and an "inferred" set, 
+or 2. Never fully make a type concrete.
+Where a concrete set represents _all_ of the possibilities that are allowed for a slot, 
+and the inferred is all of the possibilities that are actually used for a particular instance.
+
+If they are two separate sets, 
+then they are in-general going to be equivalent. 
+However, when things like associated functions come into play (or just labels of any kind) the concrete set will contain all of the possible associated values / labels that the inferred existing type has. 
+Whereas, the inferred set will only contain the thing that was actually referenced. 
+Of course, the inferred set would also need to contain anything else that the associated id also refers too, 
+but generally that would be in associated functions and it makes sense to already have a dependency graph.
 
 On the other hand, perhaps it would be better to not separate them. This will require more thought.
 
-If this information is saved, it would allow for more optimizations, such as function specialization, as well as just better reasoning over the program - especially in things like conditionals.
+If this information is saved, it would allow for more optimizations, such as function specialization, 
+as well as just better reasoning over the program - especially in things like conditionals.
 
-Perhaps to make the inferred set even more useful, it should not just naively union every type it comes across, or alternatively there could be a separate set that represents the set of possible values for something at every point in a program. This wouldn't require all that much more computation, since it would just be the operator/function evaluation instead of just union.
-This would narrow the possibilities even more, since for constant-initialized slots as long as it is only used with pure functions the exact value is always known at every point. 
+Perhaps to make the inferred set even more useful, 
+it should not just naively union every type it comes across, 
+or alternatively there could be a separate set that represents the set of possible values for something at every point in a program. 
+This wouldn't require all that much more computation, since it would just be the operator/function evaluation instead of just union.
+This would narrow the possibilities even more, 
+since for constant-initialized slots as long as it is only used with pure functions the exact value is always known at every point. 
 
 ## Dependent Variables
 
 An interesting idea, though how useful it is remains to be seen, is to support a limited form of dependent typing. 
 This would be achieved by allowing for a runtime value to be inserted into a type expression, and instead of trying to evaluate it or defer type checking to runtime, it can be internally treated as a kind of "superposition" of all of the values that value could be at runtime. 
-The difference between this and normal typing is that the dependent value is tied to the runtime location it came from, and cannot be changed. This means that a value with a dependent type `a` can only be assigned to `a` or something derived from it. In code that would look like:
+The difference between this and normal typing is that the dependent value is tied to the runtime location it came from, 
+and cannot be changed. 
+This means that a value with a dependent type `a` can only be assigned to `a` or something derived from it. 
+In code that would look like:
 
 ```conical
 let a: 1..10 = ...;
@@ -426,18 +467,25 @@ let b: %a = a;
 add(5, b);
 ```
 
-Where b can _only_ be assigned to a. Assigning it to anything else, like `5`, would be a type error since `%a` is the _exact_ set `a` and has no subset relation with any other type.
+Where b can _only_ be assigned to a. 
+Assigning anything else to it, like `5`, would be a type error since `%a` is the _exact_ set `a` and has no subset relation with any other type.
 Also notice that b can still be used like a normal value, it just can't be initialized to anything other than `a`.
 
-This would be interesting, as it could allow for things like bounds checking at compile time even when the bounds are runtime only, and without requiring the programmer to manually add said checks. 
+This would be interesting, as it could allow for things like bounds checking at compile time even when the bounds are runtime only, 
+and without requiring the programmer to manually add said checks. 
 
 Another way to think about this is as a form of provenance encoding. `%a` refers to the provenance of `a` and restricts all values of that type to having the same provenance.
 
 ## Capability System
 
-The goal of the capability system is to allow for checking at both compile-time and runtime whether a specific functionality is supported for the current target/context. An example of a compile-time capability are most OS-specific functions (e.g. files, network, etc.). An example of a runtime capability is what specific SIMD instructions that the current cpu supports (this is mostly relevant to x86). Either way we want to be able to require that the programmer to explicitly perform these checks, while still allowing the compiler to remove them and still making it ergonomic.
+The goal of the capability system is to allow for checking at both compile-time and runtime whether a specific functionality is supported for the current target/context. 
+Examples of compile-time capabilities are most OS-specific functions (e.g. files, network, etc.). 
+An example of a runtime capability is what specific SIMD instructions that the current cpu supports (this is mostly relevant to x86). 
+Either way we want to be able to require that the programmer to explicitly perform these checks, 
+while still allowing the compiler to remove them and to do all of this without making it incredibly annoying to work with.
 
-One of the ways to do this is by using dependent variables, this way certain checks are performed via calling functions that return data plus the dependent variable type. For example,
+One of the ways to do this is by using dependent variables, 
+this way certain checks are performed via calling functions that return data plus the dependent variable type. For example,
 
 ```conical
 mod .{
@@ -458,9 +506,24 @@ fn perform_action(token: %a) => {
 }
 ```
 
-Walking through it, we first declare the variable `a` that is just a unit value (the actual value doesn't really matter it only matters that it comes from `a`), and then we have the function that actually checks for whatever functionality we want. This functions returns a product of `bool` and the dependent variable type `%a`, and internally the condition is checked, and we return true/false and `a`.
+Walking through it, we first declare the variable `a` that is just a unit value (the actual value doesn't really matter it only matters that it comes from `a`), and then we have the function that actually checks for whatever functionality we want. 
+This functions returns a product of `bool` and the dependent variable type `%a`, 
+and internally the condition is checked, and we return true/false and `a`.
 
-Then we have a function that performs some capability-filtered functionality, which takes in as a parameter the dependent value of a. This makes it so that its impossible to call perform_action without first calling check_capability. It also makes it so that you really only have to perform the check once, and then just pass around the value returned by check_capability.
+Then we have a function that performs some capability-filtered functionality, 
+which takes in as a parameter the dependent value of a. 
+This makes it so that it is impossible to call perform_action without first calling check_capability. 
+It also makes it so that you really only have to perform the check once, 
+and then just pass around the value returned by check_capability.
+
+One limitation of this system, is that dependent variables cannot be mutable. 
+As, that would violate the idea that %a represents the value of `a`, 
+if `a` can just be changed then you would have to continuously regenerate the dependent variable.
+
+Another property, though not really a limitation, is that every creation of a dependent variable must be unique, 
+if you do `%a` in one place and then immediately again after that, those should still be incompatible
+(this actually makes the analysis easier because you don't actually need to follow the provenance of every variable, you just have to generate a unique id and thread that through the types).
+
 
 
 

@@ -56,6 +56,8 @@ pub const InstrKind = enum(u8) {
     ///(instrid, instrid): the logical and/conjunction between two boolean values (also has a default operation)
     logand,
     discard,
+    ///(), represents the unit type, or an empty set
+    unit,
     ///(instrid, instrid): the set union operation
     @"union",
     ///(instrid, instrid): the cartesian product operation
@@ -115,30 +117,30 @@ pub const InstrArg = union(enum) {
     compound: CompoundId,
     err: diag.ErrorId,
     none,
-    
+
     pub fn format(self: @This(), tir: *const Tir, context: *common.Context, w: *std.Io.Writer) !void {
-    	switch (self) {
-    		.instr => |i| try w.print("instr@{}", .{i}),
-    		.arg => |argid| try w.print("arg@{}", .{argid}),
-    		.id => |id| try w.print("{s}", .{context.intern_pool.get(id).?}),
-    		.block => |id| try w.print("block@{}", .{id}),
-    		.constant => |c| try tir.get_constant(c).format(tir, context, w),
-    		.compound => |comp| try tir.get_compound(comp).format(tir, context, w),
-    		.err => |id| try w.print("error@{}", .{id}),
-    		.none => {},
-    	}
+        switch (self) {
+            .instr => |i| try w.print("instr@{}", .{i}),
+            .arg => |argid| try w.print("arg@{}", .{argid}),
+            .id => |id| try w.print("{s}", .{context.intern_pool.get(id).?}),
+            .block => |id| try w.print("block@{}", .{id}),
+            .constant => |c| try tir.get_constant(c).format(tir, context, w),
+            .compound => |comp| try tir.get_compound(comp).format(tir, context, w),
+            .err => |id| try w.print("error@{}", .{id}),
+            .none => {},
+        }
     }
 };
 
 pub const Instr = struct {
     kind: InstrKind,
     args: [2]InstrArg,
-    
+
     pub fn format(self: @This(), tir: *const Tir, context: *common.Context, w: *std.Io.Writer) error{WriteFailed}!void {
-    	try self.kind.format(w);
-    	try self.args[0].format(tir, context, w);
-    	_ = try w.write(", ");
-    	try self.args[1].format(tir, context, w);
+        try self.kind.format(w);
+        try self.args[0].format(tir, context, w);
+        _ = try w.write(", ");
+        try self.args[1].format(tir, context, w);
     }
 };
 
@@ -152,14 +154,15 @@ pub const InstrSpan = struct {
 pub const Block = struct {
     instrs: InstrSpan,
     arguments: []BlockArg,
-    
+
     pub fn format(self: @This(), tir: *const Tir, context: *common.Context, w: *std.Io.Writer) !void {
-    	if (self.arguments.len != 0) unreachable;
-    	for (self.instrs.start..self.instrs.end) |i| {
-    		try w.print("{}: ", .{i});
-    		try tir.get_instr(i).format(tir, context, w);
-    		_ = try w.write("\n");
-    	}
+        if (self.arguments.len != 0) unreachable;
+        for (self.instrs.start..self.instrs.end) |i| {
+            try w.print("{}: ", .{i});
+            try tir.get_instr(i).format(tir, context, w);
+            _ = try w.write("\n");
+        }
+        _ = try w.write("\n");
     }
 };
 
@@ -175,24 +178,24 @@ pub const BlockArg = struct {
 pub const NamedValue = struct {
     id: ?common.intern.InternId,
     value: InstrId,
-    
+
     pub fn format(self: @This(), tir: *const Tir, context: *common.Context, w: *std.Io.Writer) !void {
-    	if (self.id) |id| {
-    		try w.print(".{s} = ", .{context.intern_pool.get(id).?});
-    	}
-    	try tir.get_instr(self.value).format(tir, context, w);
+        if (self.id) |id| {
+            try w.print(".{s} = ", .{context.intern_pool.get(id).?});
+        }
+        try tir.get_instr(self.value).format(tir, context, w);
     }
 };
 pub const ArgList = struct {
     args: []NamedValue,
 
     pub fn format(self: @This(), tir: *const Tir, context: *common.Context, w: *std.Io.Writer) !void {
-    	for (self.args, 0..) |arg, i| {
-    		try arg.format(tir, context, w);
-    		if (i < self.args.len -% 1) {
-    			_ = try w.write(", ");
-    		} 
-    	}
+        for (self.args, 0..) |arg, i| {
+            try arg.format(tir, context, w);
+            if (i < self.args.len -% 1) {
+                _ = try w.write(", ");
+            } 
+        }
     }
 };
 
@@ -204,17 +207,17 @@ pub const Constant = union(enum) {
     function: FunctionId,
     string: common.intern.InternId, //Will probably be removed
     discard,
-    
+
     pub fn format(self: @This(), _: *const Tir, context: *common.Context, w: *std.Io.Writer) !void {
-    	switch(self) {
-    		.int => |int| try int.format(w),
-    		.float => |float| try float.format(w),
-    		.@"bool" => |b| try w.print("{}", .{b}),
-    		.symbol => |id| try w.print(".{s}", .{context.intern_pool.get(id).?}),
-    		.function => |id| try w.print("func@{}", .{id}),
-    		.string => |str| try w.print("\"{s}\"", .{context.intern_pool.get(str).?}),
-    		.discard => _ = try w.write("_"), 
-    	}
+        switch(self) {
+            .int => |int| try int.format(w),
+            .float => |float| try float.format(w),
+            .@"bool" => |b| try w.print("{}", .{b}),
+            .symbol => |id| try w.print(".{s}", .{context.intern_pool.get(id).?}),
+            .function => |id| try w.print("func@{}", .{id}),
+            .string => |str| try w.print("\"{s}\"", .{context.intern_pool.get(str).?}),
+            .discard => _ = try w.write("_"), 
+        }
     }
 };
 
@@ -224,42 +227,37 @@ pub const Compound = struct {
     explicit_type: ?InstrId,
 
     pub fn format(self: @This(), tir: *const Tir, context: *common.Context, w: *std.Io.Writer) !void {
- 		_ = try w.write(".");
-		if (self.explicit_type) |ty| {
-			_ = try w.write("(");
-			try tir.get_instr(ty).format(tir, context, w);
-		}
+        _ = try w.write(".");
+        if (self.explicit_type) |ty| {
+            _ = try w.write("(");
+            try tir.get_instr(ty).format(tir, context, w);
+        }
 
- 		if (self.is_array) {_ = try w.write("[");} else {_ = try w.write("{");}
-		for (self.values, 0..) |v, i| {
-			try v.format(tir, context, w);
-	 		if (i < self.values.len -% 1) _ = try w.write(", ");
-		}
- 		if (self.is_array) {_ = try w.write("]");} else {_ = try w.write("}");}
+        if (self.is_array) {_ = try w.write("[");} else {_ = try w.write("{");}
+        for (self.values, 0..) |v, i| {
+            try v.format(tir, context, w);
+            if (i < self.values.len -% 1) _ = try w.write(", ");
+        }
+        if (self.is_array) {_ = try w.write("]");} else {_ = try w.write("}");}
     }
-    
+
 };
 
 pub const Function = struct {
-    id: ?common.intern.InternId,
     params: []InstrId,
     ret: InstrId,
     block: BlockId,
-	
+
     pub fn format(self: @This(), tir: *const Tir, context: *common.Context, w: *std.Io.Writer) !void {
-    	_ = try w.write("fn ");
-		if (self.id) |id| {
-			try w.print("{s}", .{context.intern_pool.get(id).?});
-		}
-		_ = try w.write("(");
-		for (self.params, 0..) |p, i| {
-			try w.print("instr@{}", .{p});
-	 		if (i < self.params.len -% 1) _ = try w.write(", ");
-		}
-		_ = try w.write(") ");
-		try w.print("instr@{}", .{self.ret});
-		try tir.get_block(self.block).format(tir, context, w);
-	}
+        _ = try w.write("\\(");
+        for (self.params, 0..) |p, i| {
+            try w.print("instr@{}, ", .{p});
+            if (i < self.params.len -% 1) _ = try w.write(", ");
+        }
+        _ = try w.write(") ");
+        try w.print("instr@{} =>", .{self.ret});
+        try tir.get_block(self.block).format(tir, context, w);
+    }
 
 };
 
@@ -275,6 +273,8 @@ pub const Tir = struct {
     functions: []Function,
     mod_expr: ?InstrId,
     span_table: std.AutoHashMap(InstrId, common.Span),
+    expected_type_table: std.AutoHashMap(InstrId, InstrId),
+    symbol_table: std.AutoHashMap(hir.hir.SymbolId, InstrId),
 
 
     pub fn get_instr(self: *const @This(), instrid: InstrId) Instr {
@@ -308,35 +308,36 @@ pub const Tir = struct {
     pub fn get_instr_span(self: *const @This(), id: Instr) common.Span {
         return self.span_table.get(id).?;
     }
-    
+
     pub fn printer(self: *const @This(), context: *common.Context) TirPrinter {
-    	return .init(self, context);
+        return .init(self, context);
     }
-    
+
     pub fn format(self: @This(), context: *common.Context, w: *std.Io.Writer) !void {
-    	if (self.mod_expr) |mod| {
-    		try w.print("mod instr@{}\n", .{mod});
-    		try self.get_instr(mod).format(&self, context, w);
-    	}
-    	for (self.functions) |func| {
-    		try func.format(&self, context, w);
-    		_ = try w.write("\n");
-    	}
+        if (self.mod_expr) |mod| {
+            try w.print("mod instr@{}\n", .{mod});
+            try w.print("{}: ", .{mod});
+            try self.get_instr(mod).format(&self, context, w);
+        }
+        for (self.functions) |func| {
+            try func.format(&self, context, w);
+            _ = try w.write("\n");
+        }
     }
 };
 
 pub const TirPrinter = struct {
-	tir: *const Tir,
-	context: *common.Context,
-	pub fn init(tir: *const Tir, context: *common.Context) @This() {
-		return .{
-			.tir = tir,
-			.context = context,
-		};
-	}
-	pub fn format(self: @This(), w: *std.Io.Writer) !void {
-		try self.tir.format(self.context, w);
-	}
+    tir: *const Tir,
+    context: *common.Context,
+    pub fn init(tir: *const Tir, context: *common.Context) @This() {
+        return .{
+            .tir = tir,
+            .context = context,
+        };
+    }
+    pub fn format(self: @This(), w: *std.Io.Writer) !void {
+        try self.tir.format(self.context, w);
+    }
 };
 
 pub const TirBuilder = struct {
@@ -352,6 +353,7 @@ pub const TirBuilder = struct {
     mod_expr: ?InstrId,
     span_table: std.AutoHashMap(InstrId, common.Span),
     symbol_table: std.AutoHashMap(hir.hir.SymbolId, InstrId),
+    expected_type_table: std.AutoHashMap(InstrId, InstrId),
 
     pub fn init(allocator: std.mem.Allocator, context: *common.Context, source: []const u8) @This() {
         return .{
@@ -367,9 +369,10 @@ pub const TirBuilder = struct {
             .mod_expr = null,
             .span_table = .init(allocator),
             .symbol_table = .init(allocator),
+            .expected_type_table = .init(allocator),
         };
     }
-    
+
 
     pub fn add_instr(self: *@This(), instr: Instr, span: common.Span) !InstrId {
         const id = self.instrs.items.len;
@@ -413,6 +416,14 @@ pub const TirBuilder = struct {
         return id;
     }
 
+    pub fn add_symbol_ref(self: *@This(), symbol: hir.hir.SymbolId, instrid: InstrId) !void {
+        try self.symbol_table.put(symbol, instrid);
+    }
+
+    pub fn add_expected_type(self: *@This(), instrid: InstrId, ty: InstrId) !void {
+        try self.expected_type_table.put(instrid, ty);
+    }
+
     pub fn build(self: *@This()) !Tir {
         const out = Tir {
             .args = try self.args.toOwnedSlice(self.allocator),
@@ -423,6 +434,8 @@ pub const TirBuilder = struct {
             .instrs = try self.instrs.toOwnedSlice(self.allocator),
             .mod_expr = self.mod_expr,
             .span_table = self.span_table,
+            .expected_type_table = self.expected_type_table,
+            .symbol_table = self.symbol_table,
         };
 
         return out;

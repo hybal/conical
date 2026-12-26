@@ -51,8 +51,8 @@ BLOCK_COMMENT ::= '/*' ( BLOCK_COMMENT | ~DISALLOWED_CHARACTERS )* '*/'
 ## Keywords 
 
 ```ebnf
-KEYWORD_IF          ::= 'if'
-KEYWORD_ELSE        ::= 'else'
+KEYWORD_IF          ::= 'if' -- reserved for future use
+KEYWORD_ELSE        ::= 'else' -- reserved for future use
 KEYWORD_WHILE       ::= 'while'
 KEYWORD_FOR         ::= 'for'
 KEYWORD_LOOP        ::= 'loop'
@@ -70,18 +70,18 @@ KEYWORD_RETURN      ::= 'return'
 KEYWORD_STRUCT      ::= 'struct'
 KEYWORD_ENUM        ::= 'enum'
 KEYWORD_INTERFACE   ::= 'interface' -- reserved for future use
-KEYWORD_USE         ::= 'use' -- reserved 
+KEYWORD_USE         ::= 'use' -- reserved for future use
 KEYWORD_MOD         ::= 'mod'
-KEYWORD_COMPTIME    ::= 'comptime' -- reserved 
-KEYWORD_AS          ::= 'as' -- reserved
+KEYWORD_COMPTIME    ::= 'comptime' -- reserved for future use
+KEYWORD_AS          ::= 'as' -- reserved for future use
 KEYWORD_TYPE        ::= 'type'
 KEYWORD_IMPL        ::= 'impl'
-KEYWORD_WHEN        ::= 'when' -- reserved
+KEYWORD_WHEN        ::= 'when' -- reserved for future use
 KEYWORD_SELF        ::= 'Self'
-KEYWORD_WHERE       ::= 'where' -- reserved
+KEYWORD_WHERE       ::= 'where' -- reserved for future use
 KEYWORD_WITH        ::= 'with'
-KEYWORD_MACRO       ::= 'macro' -- reserved
-KEYWORD_PURE        ::= 'pure' -- reserved
+KEYWORD_MACRO       ::= 'macro' -- reserved for future use
+KEYWORD_PURE        ::= 'pure' -- reserved for future use
 KEYWORD_TRUE        ::= 'true'
 KEYWORD_FALSE       ::= 'false'
 KEYWORD_ANYTYPE     ::= 'anytype'
@@ -105,7 +105,6 @@ ESCAPE_SEQUENCE        ::= '\\' ([0ntrvfb'"\]
 ## Literals
 
 ```ebnf
--- in the future strings/characters/source will be verified to be unicode
 DISALLOWED_CHARACTERS ::= [U+000000-U+00001F]
                         | [U+00007F]
                         | [U+000080-U+00009F] 
@@ -124,7 +123,7 @@ BINARY_LITERAL        ::= '0' [bB] ( BINARY_DIGIT | '_' )+
 OCTAL_LITERAL         ::= '0' [oO] ( OCTAL_DIGIT | '_' )+
 HEX_LITERAL           ::= '0' [xX] ( HEX_DIGIT | '_' )+
 
-FLOAT_LITERAL         ::= {SIGN} DECIMAL_LITERAL ( '.' DECIMAL_LITERAL | '.' DECIMAL_LITERAL [eE] {SIGN} DIGIT* )
+FLOAT_LITERAL         ::= {SIGN} (DECIMAL_LITERAL '.' {DECIMAL_LITERAL} | '.' DECIMAL_LITERAL) {[eE] {SIGN} DIGIT}*
 
 
 SYMBOL                ::= '.' IDENTIFIER

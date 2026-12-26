@@ -36,15 +36,15 @@ pub fn main(init: std.process.Init) !u8 {
     const ast = parser.parse() catch |e| {
         return e;
     };
-    std.log.debug("{f}\n", .{ast.printer(&ctx, buffer)});
+    std.log.debug("\n{f}\n", .{ast.printer(&ctx, buffer)});
 
     var hir_ctx = hir.lower.init(gpa, &ctx, file, buffer, &ast);
     const hir_tree = try hir_ctx.lower();
-    std.log.debug("{f}\n", .{hir_tree.printer(&ctx, buffer)});
+    std.log.debug("\n{f}\n", .{hir_tree.printer(&ctx, buffer)});
 
     var tir_ctx = tir.lower.init(gpa, &ctx, file, buffer, &hir_tree);
     var tir_val = try tir_ctx.lower();
-    std.log.debug("{f}\n", .{tir_val.printer(&ctx)});
+    std.log.debug("\n{f}\n", .{tir_val.printer(&ctx)});
     var anal = tir.analysis.init(gpa, &ctx, file, buffer, &tir_val);
     try anal.analyze();
     

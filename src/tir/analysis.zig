@@ -13,7 +13,6 @@ program: *tir.Tir,
 source: []const u8,
 file: common.FileId,
 in_comptime: bool,
-analysis_stack: std.ArrayList(tir.InstrId),
 analysis_info: AnalysisInfo,
 function_ret: ?tir.InstrId,
 
@@ -25,7 +24,6 @@ pub fn init(allocator: std.mem.Allocator, context: *common.Context, file: common
 		.source = source,
 		.file = file,
 		.in_comptime = false,
-		.analysis_stack = .empty,
 		.analysis_info = .init(allocator),
 		.function_ret = null,
 	};
@@ -79,14 +77,6 @@ fn set_instr_state(self: *@This(), instrid: tir.InstrId, state: State) !void {
     try self.analysis_info.analysis_state.put(instrid, state);
 }
 
-
-fn push_instr(self: *@This(), instrid: tir.InstrId) !void {
-    try self.analysis_stack.append(self.allocator, instrid);
-}
-
-fn pop_instr(self: *@This()) ?tir.InstrId {
-    return self.analysis_stack.pop();
-}
 
 pub fn analyze(self: *@This()) !void {
     const mod_expr = self.program.get_mod_expr();
@@ -330,9 +320,9 @@ fn analyze_type(self: *@This(), instrid: tir.InstrId) !void {
         			if (left.value == .composite) {
         				return error.TypeError;
         			}
-        			try set.union_value(self.allocator, left.value);
+        			try set.product_value(self.allocator, left.value);
         		},
-        		.set => try set.union_with(self.allocator, &left.set),
+        		.set => try set.product_with(self.allocator, &left.set),
         	}
         	switch(right) {
         		.value => {
@@ -388,7 +378,9 @@ fn analyze_binary_overload(self: *@This(), op: common.intrins.OverloadOp, leftin
         return error.TypeError;
     }
 
+
     const assoc_func = leftset.get_label(assoc_func_id).?;
+    //TODO: Add the case where assoc_func is a default
     if (assoc_func.* != .finite or assoc_func.finite != .closure) {
     	//Likely this should be a "operation is not defined for this type" 
     	// with a note that there is a label that matches the expected one

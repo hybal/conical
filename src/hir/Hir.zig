@@ -359,7 +359,7 @@ pub const Block = struct {
 };
 
 pub const Binding = struct {
-    id: InternId,
+    id: SymbolId,
     ty: ?HirNodeId,
     modifier: ?BindingModifier,
     initialization: HirNodeId,
@@ -370,7 +370,7 @@ pub const Binding = struct {
         if (self.modifier) |mod| {
             try mod.format(tree, w);
         }
-        try tree.print_ident(self.id, w);
+        try tree.print_ident(tree.tree.symtab.get_symbol(self.id).id, w);
         if (self.ty) |ty| {
             const old_assumed_type = tree.in_assumed_type;
             tree.in_assumed_type = true;
@@ -956,6 +956,10 @@ pub const SymbolTable = struct {
         const id = self.scopes.items[self.scope].symbols.items.len - 1;
         try self.scopes.items[self.scope].lookup.put(symbol.id, id);
         return id;
+    }
+
+    pub fn get_next_symbolid(self: *@This()) SymbolId {
+        return self.scopes.items[self.scope].symbols.items.len;
     }
 };
 
