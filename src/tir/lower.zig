@@ -54,12 +54,11 @@ pub fn lower_single(self: *@This(), hirnode: HirNodeId) anyerror!InstrId {
         //.match => try self.lower_match(hirnode),
         .block => try self.lower_block(hirnode),
         .binding => try self.lower_binding(hirnode),
-        //.type_binary_expr => try self.lower_type_binary_expr(hirnode),
+        .type_binary_expr => try self.lower_type_binary_expr(hirnode),
         //.type_terminal => try self.lower_type_terminal(hirnode),
-        //.type_label => try self.lower_type_label(hirnode),
-        //.type_prefix => try self.lower_type_prefix(hirnode),
-        //.type_default => try self.lower_type_default(hirnode),
-        //.return_stmt => try self.lower_return_stmt(hirnode),
+        .type_label => try self.lower_type_label(hirnode),
+        .type_default => try self.lower_type_default(hirnode),
+        .return_stmt => try self.lower_return_stmt(hirnode),
         .lambda => try self.lower_lambda(hirnode),
         //.fn_call => try self.lower_fn_call(hirnode),
         //.attributes => try self.lower_attributes(hirnode),
@@ -369,4 +368,103 @@ pub fn lower_lambda(self: *@This(), hirnode: HirNodeId) !InstrId {
         .args = .{ .{ .constant = constid }, .none },
     }, span);
     return instrid;
+}
+
+pub fn lower_type_binary_expr(self: *@This(), hirnode: HirNodeId) !InstrId {
+    std.debug.assert(self.tree.get(hirnode).@"0" == .type_binary_expr);
+    const hir_node: *hir.TypeBinaryExpr = @alignCast(@ptrCast(self.tree.get(hirnode).@"1"));
+    const span = self.tree.get_span(hirnode);
+    
+    const kind: tir.InstrKind = switch(hir_node.ty) {
+    	.@"union" => .@"union",
+    	.product => .product,
+    	.intersection => .intersection,
+    	.difference => .difference,
+    	.membership => .membership,
+    	.subset => .subset,
+    	.superset => .superset,
+    	.strict_subset => .strict_subset,
+    	.strict_superset => .strict_superset,
+    	.equality => .set_equal,
+    	.associative => .associative,
+    };
+    
+    const left = try self.lower_single(hir_node.left);
+    const right = try self.lower_single(hir_node.right);
+    
+    const out = try self.builder.add_instr(.{
+    	.kind = kind,
+    	.args = .{ .{ .instr = left }, .{ .instr = right }},
+    }, span);
+    return out;
+}
+
+pub fn lower_type_label(self: *@This(), hirnode: HirNodeId) !InstrId {
+    std.debug.assert(self.tree.get(hirnode).@"0" == .type_label);
+    const hir_node: *hir.TypeLabel = @alignCast(@ptrCast(self.tree.get(hirnode).@"1"));
+    const span = self.tree.get_span(hirnode);
+   	const expr = try self.lower_single(hir_node.expr);
+   	const out = try self.builder.add_instr(.{
+   		.kind = .label,
+   		.args = .{ .{ .instr = expr }, .none },
+   	}, span);
+   	return out;
+}
+
+pub fn lower_type_default(self: *@This(), hirnode: HirNodeId) !InstrId {
+    std.debug.assert(self.tree.get(hirnode).@"0" == .type_default);
+    const hir_node: *hir.TypeDefault = @alignCast(@ptrCast(self.tree.get(hirnode).@"1"));
+    const span = self.tree.get_span(hirnode);
+    const left = try self.lower_single(hir_node.left);
+    const right = try self.lower_single(hir_node.right);
+    const out = try self.builder.add_instr(.{
+    	.kind = .default,
+    	.args = .{ .{ .instr = left }, .{ .instr = right } },
+    }, span);
+    return out;
+}
+
+pub fn lower_return_stmt(self: *@This(), hirnode: HirNodeId) !InstrId {
+    std.debug.assert(self.tree.get(hirnode).@"0" == .return_stmt);
+    const hir_node: *hir.Return = @alignCast(@ptrCast(self.tree.get(hirnode).@"1"));
+    const span = self.tree.get_span(hirnode);
+    const expr = try self.lower_single(hir_node.expr);
+    const out = try self.builder.add_instr(.{
+    	.kind = .yield,
+    	.args = .{ .{ .instr = expr }, .none },
+    }, span);
+    return out;
+}
+
+pub fn lower_type_terminal(self: *@This(), hirnode: HirNodeId) !InstrId {
+    std.debug.assert(self.tree.get(hirnode).@"0" == .type_terminal);
+    const hir_node: *hir.TypeTerminal = @alignCast(@ptrCast(self.tree.get(hirnode).@"1"));
+    const span = self.tree.get_span(hirnode);
+    switch (hir_node.*) {
+    	.literal => |v| {
+    		if (v == .discard) {
+    			return try self.builder.add_instr(.{
+    				.kind = .discard,
+    				.args = .{ .none, .none },
+    			}, span);
+    		}
+    		const lit: tir.Constant = switch (v) {
+    			.integer => |i| .{ .int = i },
+    			.float => |f| .{ .float = f },
+    			.@"bool" => |b| .{ .@"bool" = b },
+    			.string => |s| .{ .string = s },
+    			.symbol => |s| .{ .symbol = s },
+    			.discard => unreachable,
+    		};
+    		const litid = try self.builder.add_constant(lit);
+    		const instr = try self.builder.add_instr(.{
+    			.kind = .constant,
+    			.args = .{ .{ .constant = litid }, .none },
+    		}, span);
+    		return instr;
+    	},
+    	.ident => |id| {
+    		return self.builder.symbol_table.get(id).?;
+    	},
+    }
 }

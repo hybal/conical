@@ -195,7 +195,7 @@ fn analyze_type(self: *@This(), instrid: tir.InstrId) !void {
         .bitxor => {
         	typ = (try self.analyze_binary_overload(.bitxor, args[0].instr, args[1].instr)).signature.ret.*;
         },
-       .lt => {
+        .lt => {
         	typ = (try self.analyze_binary_overload(.lt, args[0].instr, args[1].instr)).signature.ret.*;
         },
         .gt => {
@@ -358,6 +358,71 @@ fn analyze_type(self: *@This(), instrid: tir.InstrId) !void {
         		},
         		.set => try set.intersect_with(self.allocator, &right.set),
         	}
+        },
+        .unit => {
+        	typ = .{ .set = .empty };
+        },
+        .difference => {
+	    	const left = try self.valueof(args[0].instr);
+	    	const right = try self.valueof(args[1].instr);
+	    	var set: types.set.Set = .empty;
+	    	
+	    	switch (left) {
+	    		.value => {
+	    			if (left.value == .composite) {
+	    				return error.TypeError;
+	    			}
+	    			try set.difference_with(self.allocator, &try .initScalar(left.value));
+	    		},
+	    		.set => try set.difference_with(self.allocator, &left.set),
+	    	}
+	    	switch (right) {
+	    		.value => {
+	    			if (right.value == .composite) {
+	    				return error.TypeError;
+	    			}
+	    			try set.difference_with(self.allocator, &try .initScalar(right.value));
+	    		},
+	    		.set => try set.difference_with(self.allocator, &right.set),
+	    	}
+        },
+        .cast => {
+        	const right = try self.valueof(args[1].instr);
+        	switch(right) {
+        		.value => {
+        			if (right.value == .composite) {
+        				return error.TypeError;
+        			}
+        			typ = .{ .set = try .initScalar(right.value)};
+        		},
+        		.set => {
+        			typ = .{ .set = right.set };
+        		},
+        	}
+        },
+        .associative => {
+	    	const left = try self.valueof(args[0].instr);
+	    	const right = try self.valueof(args[1].instr);
+	    	var set: types.set.Set = .empty;
+	    	
+	    	switch (left) {
+	    		.value => {
+	    			if (left.value == .composite) {
+	    				return error.TypeError;
+	    			}
+	    			try set.associative_with(self.allocator, &try .initScalar(left.value));
+	    		},
+	    		.set => try set.associative_with(self.allocator, &left.set),
+	    	}
+	    	switch (right) {
+	    		.value => {
+	    			if (right.value == .composite) {
+	    				return error.TypeError;
+	    			}
+	    			try set.associative_with(self.allocator, &try .initScalar(right.value));
+	    		},
+	    		.set => try set.associative_with(self.allocator, &right.set),
+	    	}
         },
         else => unreachable,
 	}

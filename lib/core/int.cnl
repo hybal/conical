@@ -1,5 +1,5 @@
 //WARN: The import path will change once the resolution system is designed
-let intrins = import "builtin/intrins";
+let intrins = import "core/builtin/intrins";
 let math = import "core/math";
 mod .{
     .ArithIntI = ArithIntI,
@@ -58,69 +58,73 @@ let ArithIntI = type anyint with impl {
 /// Allows for arithmetic in compile-time contexts without having to resort to intrinsics.
 let comptime_int = type anyint with impl {
     fn __operator_add(a: Self, b: Self) Self => {
-        intrins.int_add(a, b)
+        intrins.int_bin_exact(.add, a, b)
     }
 
     fn __operator_subtract(a: Self, b: Self) Self => {
-        intrins.int_subtract(a, b)
+        intrins.int_bin_exact(.subtract, a, b)
     }
 
     fn __operator_multiply(a: Self, b: Self) Self => {
-        intrins.int_multiply(a, b)
+        intrins.int_bin_exact(.multiply, a, b)
     }
     fn __operator_divide(a: Self, b: (Self - 0)) Self => {
-        intrins.int_divide(a, b)
+        intrins.int_bin_exact(.divide, a, b)
     }
 
     fn __operator_remainder(a: Self, b: (Self - 0)) Self => {
-        intrins.int_remainder(a, b)
+        intrins.int_bin_exact(.remainder, a, b)
     }
     fn __operator_negate(a: Self) Self => {
-        intrins.int_negate(a)
+        intrins.int_unary_exact(.negate, a)
     }
 
     fn __operator_left_shift(a: Self, b: Self) Self => {
-        intrins.int_left_shift(a, b)
+        intrins.int_bin_exact(.left_shift, a, b)
     }
 
     fn __operator_right_shift(a: Self, b: Self) Self => {
-        intrins.int_right_shift(a, b)
+        intrins.int_bin_exact(.right_shift, a, b)
     }
 
     fn __operator_bitwise_or(a: Self, b: Self) Self => {
-        intrins.int_bitwise_or(a, b)
+        intrins.int_bin_exact(.bitwise_or, a, b)
     }
 
     fn __operator_bitwise_and(a: Self, b: Self) Self => {
-        intrins.int_bitwise_and(a, b)
+        intrins.int_bin_exact(.bitwise_and, a, b)
     }
 
     fn __operator_bitwise_xor(a: Self, b: Self) Self => {
-        intrins.int_bitwise_xor(a, b)
+        intrins.int_bin_exact(.bitwise_xor, a, b)
+    }
+    
+    fn __operator_bitwise_not(a: Self) Self => {
+    	intrins.int_unary_exact(.bitwise_not, a)
     }
 
     fn __operator_eq(a: Self, b: Self) bool => {
-        intrins.int_eq(a, b)
+        intrins.int_bin_exact(.eq, a, b)
     }
 
     fn __operator_neq(a: Self, b: Self) bool => {
-        intrins.int_neq(a, b)
+        intrins.int_bin_exact(.neq, a, b)
     }
 
     fn __operator_less_then(a: Self, b: Self) bool => {
-        intrins.int_less_then(a, b)
+        intrins.int_bin_exact(.less_then, a, b)
     }
 
     fn __operator_greater_then(a: Self, b: Self) bool => {
-        intrins.int_greater_then(a, b)
+        intrins.int_bin_exact(.greater_then, a, b)
     }
 
     fn __operator_less_then_equal(a: Self, b: Self) bool => {
-        intrins.int_less_then_equal(a, b)
+        intrins.int_bin_exact(.less_then_equal, a, b)
     }
 
     fn __operator_greater_then_equal(a: Self, b: Self) bool => {
-        intrins.int_greater_then_equal(a, b)
+        intrins.int_bin_exact(.greater_then_equal, a, b)
     }
 };
 
@@ -217,87 +221,87 @@ fn Int(a: comptime_int, b: comptime_int) type => {
 
     let arith_functions = type impl {
         fn __operator_add(a: range, b: range) add_range => {
-            let out = intrins.int_add(a, b);
+            let out = intrins.int_bin_exact(.add, a, b);
             unchecked_cast(add_range, out)
         }
 
         fn __operator_subtract(a: range, b: range) sub_range => {
-            let out = intrins.int_subtract(a, b);
+            let out = intrins.int_bin_exact(.subtract, a, b);
             unchecked_cast(sub_range, out)
         }
 
         fn __operator_multiply(a: range, b: range) mul_range => {
-            let out = intrins.int_multiply(a, b);
+            let out = intrins.int_bin_exact(.multiply, a, b);
             unchecked_cast(mul_range, out)
         }
 
         fn __operator_divide(a: range, b: (range - 0)) div_range => {
-            let out = intrins.int_divide(a, b);
+            let out = intrins.int_bin_exact(.divide, a, b);
             unchecked_cast(div_range, out)
         }
 
         fn __operator_remainder(a: range, b: (range - 0)) rem_range => {
-            let out = intrins.int_remainder(a, b);
+            let out = intrins.int_bin_exact(.remainder, a, b);
             unchecked_cast(rem_range, out)
         }
 
         fn __operator_negate(a: range) negate_range => {
-            let out = intrins.int_negate(a);
+            let out = intrins.int_unary_exact(.negate, a);
             unchecked_cast(negate_range, out)
         }
 
         fn __operator_left_shift(a: range, b: range) lshift_range => {
-            let out = intrins.left_shift(a, b);
+            let out = intrins.left_bin_exact(.shift, a, b);
             unchecked_cast(lshift_range, out)
         }
 
         fn __operator_right_shift(a: range, b: range) rshift_range => {
-            let out = intrins.right_shift(a, b);
+            let out = intrins.right_bin_exact(.shift, a, b);
             unchecked_cast(rshift_range, out)
         }
 
         fn __operator_bitwise_or(a: range, b: range) bitor_range => {
-            let out = intrins.bitwise_or(a, b);
+            let out = intrins.bitwise_bin_exact(.or, a, b);
             unchecked_cast(bitor_range, out)
         }
 
         fn __operator_bitwise_and(a: range, b: range) bitand_range => {
-            let out = intrins.bitwise_and(a, b);
+            let out = intrins.bitwise_bin_exact(.and, a, b);
             unchecked_cast(bitand_range, out)
         }
 
         fn __operator_bitwise_xor(a: range, b: range) bitxor_range => {
-            let out = intrins.bitwise_xor(a, b);
+            let out = intrins.bitwise_bin_exact(.xor, a, b);
             unchecked_cast(bitxor_range, out)
         }
 
         fn __operator_eq(a: range, b: range) bool => {
-            let out = intrins.int_eq(a, b);
+            let out = intrins.int_bin_exact(.eq, a, b);
             out
         }
 
         fn __operator_neq(a: range, b: range) bool => {
-            let out = intrins.int_neq(a, b);
+            let out = intrins.int_bin_exact(.neq, a, b);
             out
         }
 
         fn __operator_less_then(a: range, b: range) bool => {
-            let out = intrins.int_less_then(a, b);
+            let out = intrins.int_bin_exact(.less_then, a, b);
             out
         }
 
         fn __operator_greater_then(a: range, b: range) bool => {
-            let out = intrins.int_greater_then(a, b);
+            let out = intrins.int_bin_exact(.greater_then, a, b);
             out
         }
 
         fn __operator_less_then_equal(a: range, b: range) bool => {
-            let out = intrins.int_less_then_equal(a, b);
+            let out = intrins.int_bin_exact(.less_then_equal, a, b);
             out
         }
 
         fn __operator_greater_then_equal(a: range, b: range) bool => {
-            let out = intrins.int_greater_then_equal(a, b);
+            let out = intrins.int_bin_exact(.greater_then_equal, a, b);
             out
         }
     };

@@ -82,6 +82,8 @@ pub const InstrKind = enum(u8) {
     strict_superset,
     ///(instrid, instrid): set equality check
     set_equal,
+    ///(instrid, instrid): set default
+    default,
     ///(), create a new type variable, may be removed
     type_var,
     ///(instrid, instrid): casts a value to a new type, mostly used for match expressions

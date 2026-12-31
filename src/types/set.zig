@@ -27,10 +27,7 @@ pub const Set = union(enum) {
     product: []Set,
     @"union": []Set,
     intersection: []Set,
-    difference: struct {
-        left: *Set,
-        right: *Set,
-    },
+    difference: []Set,
     associative: []Set,
     default: struct {
         set: *Set,
@@ -80,10 +77,7 @@ pub const Set = union(enum) {
             .product => |v| out = .{ .product = try allocator.dupe(Set, v) },
             .@"union" => |v| out = .{ .@"union" = try allocator.dupe(Set, v) },
             .intersection => |v| out = .{ .intersection = try allocator.dupe(Set, v) },
-            .difference => |v| out = .{ .difference = .{ 
-                .left = try common.createWith(allocator, try v.left.clone(allocator)),
-                .right = try common.createWith(allocator, try v.right.clone(allocator))
-            }},
+            .difference => |v| out = .{ .difference = try allocator.dupe(Set, v) },
             .associative => |v| out = .{ .associative = try allocator.dupe(Set, v) },
             .irange => out = self.*,
             .frange => out = self.*,
@@ -188,10 +182,14 @@ pub const Set = union(enum) {
                 }
                 return if (eql) .equal else .subset;
             },
-            .difference => |v| {
-                if (v.left.compare(other) != .superset
-                    and v.right.compare(other) == .superset) return .subset;
-                return .superset;
+            .difference => |vs| {
+                var eql: bool = true;
+                for (vs) |v| {
+                    const comp = v.compare(other);
+                    if (comp == .superset) return .superset;
+                    if (comp == .subset) eql = false;
+                }
+                return if (eql) .equal else .subset;
             },
             .default => |v| {
                 return v.set.compare(other);
@@ -240,10 +238,9 @@ pub const Set = union(enum) {
                 }
             },
             .difference => |vs| {
-                if (vs.left.membership(val) and !vs.right.membership(val)) {
-                    return true;
+                for (vs) |v| {
+                    if (!v.membership(val)) return false;
                 }
-                return false;
             },
             .associative => return false,
             .label => |l| return l.value.membership(val),
